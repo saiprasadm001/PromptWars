@@ -1,0 +1,410 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — MarketMate AI
+// ===============================================================
+//
+// All workspace data is strictly owner-isolated under /users/{userId}.
+// No public or cross-user read/write access is permitted anywhere.
+//
+// Collection: /users/{userId}/businesses/{businessId}
+// Document ID: businessId (string)
+// Fields:
+//   - id: string (required, 1..64 chars, immutable on update)
+//   - name: string (required, 2..100 chars)
+//   - category: string (required, 2..60 chars)
+//   - location: string (required, 2..100 chars)
+//   - slowHours: string (required, 2..100 chars)
+//   - currency: string enum ('INR', 'USD', 'EUR', 'GBP')
+//   - language: string enum ('English', 'Hindi', 'Hinglish', 'Tamil', 'Spanish')
+//   - brandTone: string enum ('Warm & Local', 'Playful', 'Premium & Calm', 'Direct')
+//   - monthlyBudget: number (required, >= 0, <= 10000000)
+//   - products: list<ProductItem> (required, size 1..12)
+//       Each ProductItem map: { id (1..64), name (1..80), sellingPrice (> 0, <= 1000000),
+//                               unitCost (>= 0, <= 1000000), category (1..50) }
+//   - updatedAt: string (required, 1..64 chars)
+//
+// Collection: /users/{userId}/businesses/{businessId}/campaigns/{campaignId}
+// Document ID: campaignId (string)
+// Fields:
+//   - id: string (required, 1..64 chars, immutable on update)
+//   - version: int (required, >= 1, <= 1000)
+//   - parentCampaignId: string (1..64 chars) or null
+//   - title: string (required, 2..120 chars)
+//   - status: string enum ('draft', 'active', 'completed')
+//   - goal: string (required, 2..300 chars)
+//   - targetSegment: map (CustomerSegment: id, name, description, buyingTrigger, bestChannel, peakTime)
+//   - offer: map (OfferAudit: OfferConfig fields + unitMarginAfterDiscountPct, unitProfitAfterDiscount,
+//                 discountAmountOnTarget, qualifyingBasketValue, breakevenOrders, safetyStatus)
+//   - promoContent: map (PromoContent: whatsappMessage, instagramCaption, reelHook, hashtags [1..15], storefrontCopy)
+//   - adSpend: number (required, >= 0, <= 1000000)
+//   - reportedReach: int (>= 0, <= 10000000) or null
+//   - aiSource: string enum ('gemini', 'fallback')
+//   - latestOptimization: map (OptimizationReport) or null
+//   - createdAt: string (required, 1..64 chars, immutable on update)
+//   - updatedAt: string (required, 1..64 chars)
+//
+// Collection: /users/{userId}/businesses/{businessId}/redemptions/{redemptionId}
+// Document ID: redemptionId (string)
+// Fields:
+//   - id: string (required, 1..64 chars, immutable on update)
+//   - campaignId: string (required, 1..64 chars, immutable on update)
+//   - couponCode: string (required, 3..14 chars)
+//   - orderValue: number (required, > 0, <= 1000000)
+//   - discountAmount: number (required, >= 0, <= 1000000)
+//   - estimatedUnitCost: number (required, >= 0, <= 5000000)
+//   - netProfitContribution: number (required, -5000000..5000000)
+//   - channel: string enum ('WhatsApp', 'Instagram', 'Walk-In', 'Other')
+//   - note: string (required, 0..200 chars)
+//   - recordedAt: string (required, 1..64 chars, immutable on update)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path's userId
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create (when uid field is present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update (when uid field is present)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist on the document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate exact top-level schema keys (no missing and no extraneous fields)
+    function hasExactFields(data, fields) {
+      return data is map &&
+        data.keys().hasAll(fields) &&
+        data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a string's length bounds
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate a number within inclusive bounds
+    function isBoundedNumber(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // Validate a strictly positive number within an upper bound
+    function isPositiveBoundedNumber(val, maxVal) {
+      return val is number && val > 0 && val <= maxVal;
+    }
+
+    // Validate an integer within inclusive bounds
+    function isBoundedInt(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
+    }
+
+    // Validate allowed channel enum values
+    function isValidChannel(channel) {
+      return channel in ['WhatsApp', 'Instagram', 'Walk-In', 'Other'];
+    }
+
+    // Validate allowed AI source enum values
+    function isValidAISource(source) {
+      return source in ['gemini', 'fallback'];
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidProductItem(p) {
+      return hasExactFields(p, ['id', 'name', 'sellingPrice', 'unitCost', 'category']) &&
+        isBoundedString(p.id, 1, 64) &&
+        isBoundedString(p.name, 1, 80) &&
+        isPositiveBoundedNumber(p.sellingPrice, 1000000) &&
+        isBoundedNumber(p.unitCost, 0, 1000000) &&
+        isBoundedString(p.category, 1, 50);
+    }
+
+    function isValidProductList(products) {
+      return products is list &&
+        products.size() >= 1 &&
+        products.size() <= 12 &&
+        (products.size() <= 0 || isValidProductItem(products[0])) &&
+        (products.size() <= 1 || isValidProductItem(products[1])) &&
+        (products.size() <= 2 || isValidProductItem(products[2])) &&
+        (products.size() <= 3 || isValidProductItem(products[3])) &&
+        (products.size() <= 4 || isValidProductItem(products[4])) &&
+        (products.size() <= 5 || isValidProductItem(products[5])) &&
+        (products.size() <= 6 || isValidProductItem(products[6])) &&
+        (products.size() <= 7 || isValidProductItem(products[7])) &&
+        (products.size() <= 8 || isValidProductItem(products[8])) &&
+        (products.size() <= 9 || isValidProductItem(products[9])) &&
+        (products.size() <= 10 || isValidProductItem(products[10])) &&
+        (products.size() <= 11 || isValidProductItem(products[11]));
+    }
+
+    function isValidBusinessProfile(data) {
+      let allowed = [
+        'id', 'name', 'category', 'location', 'slowHours',
+        'currency', 'language', 'brandTone', 'monthlyBudget',
+        'products', 'updatedAt'
+      ];
+      return hasRequiredFields(allowed) &&
+        hasOnlyAllowedFields(allowed) &&
+        isBoundedString(data.id, 1, 64) &&
+        isBoundedString(data.name, 2, 100) &&
+        isBoundedString(data.category, 2, 60) &&
+        isBoundedString(data.location, 2, 100) &&
+        isBoundedString(data.slowHours, 2, 100) &&
+        data.currency in ['INR', 'USD', 'EUR', 'GBP'] &&
+        data.language in ['English', 'Hindi', 'Hinglish', 'Tamil', 'Spanish'] &&
+        data.brandTone in ['Warm & Local', 'Playful', 'Premium & Calm', 'Direct'] &&
+        isBoundedNumber(data.monthlyBudget, 0, 10000000) &&
+        isValidProductList(data.products) &&
+        isBoundedString(data.updatedAt, 1, 64);
+    }
+
+    function isValidCustomerSegment(seg) {
+      return hasExactFields(seg, ['id', 'name', 'description', 'buyingTrigger', 'bestChannel', 'peakTime']) &&
+        isBoundedString(seg.id, 1, 64) &&
+        isBoundedString(seg.name, 2, 80) &&
+        isBoundedString(seg.description, 5, 260) &&
+        isBoundedString(seg.buyingTrigger, 3, 200) &&
+        isValidChannel(seg.bestChannel) &&
+        isBoundedString(seg.peakTime, 2, 80);
+    }
+
+    function isValidOfferConfig(offer) {
+      return hasExactFields(offer, [
+          'type', 'value', 'minOrderValue', 'targetProductId',
+          'headline', 'couponCode', 'validDays'
+        ]) &&
+        offer.type in ['percent', 'flat', 'bundle'] &&
+        isPositiveBoundedNumber(offer.value, 100000) &&
+        (offer.type != 'percent' || offer.value <= 95) &&
+        isBoundedNumber(offer.minOrderValue, 0, 1000000) &&
+        isBoundedString(offer.targetProductId, 1, 64) &&
+        isBoundedString(offer.headline, 2, 120) &&
+        isBoundedString(offer.couponCode, 3, 14) &&
+        isBoundedInt(offer.validDays, 1, 90);
+    }
+
+    function isValidOfferAudit(offer) {
+      return hasExactFields(offer, [
+          'type', 'value', 'minOrderValue', 'targetProductId',
+          'headline', 'couponCode', 'validDays',
+          'unitMarginAfterDiscountPct', 'unitProfitAfterDiscount',
+          'discountAmountOnTarget', 'qualifyingBasketValue',
+          'breakevenOrders', 'safetyStatus'
+        ]) &&
+        offer.type in ['percent', 'flat', 'bundle'] &&
+        isPositiveBoundedNumber(offer.value, 100000) &&
+        (offer.type != 'percent' || offer.value <= 95) &&
+        isBoundedNumber(offer.minOrderValue, 0, 1000000) &&
+        isBoundedString(offer.targetProductId, 1, 64) &&
+        isBoundedString(offer.headline, 2, 120) &&
+        isBoundedString(offer.couponCode, 3, 14) &&
+        isBoundedInt(offer.validDays, 1, 90) &&
+        isBoundedNumber(offer.unitMarginAfterDiscountPct, -100000, 100) &&
+        isBoundedNumber(offer.unitProfitAfterDiscount, -1000000, 1000000) &&
+        isBoundedNumber(offer.discountAmountOnTarget, 0, 1000000) &&
+        isBoundedNumber(offer.qualifyingBasketValue, 0, 1000000) &&
+        (offer.breakevenOrders == null || isBoundedInt(offer.breakevenOrders, 1, 1000000)) &&
+        offer.safetyStatus in ['Healthy', 'Thin', 'Unprofitable'];
+    }
+
+    function isValidHashtagList(tags) {
+      return tags is list &&
+        tags.size() >= 1 &&
+        tags.size() <= 15 &&
+        (tags.size() <= 0 || isBoundedString(tags[0], 2, 50)) &&
+        (tags.size() <= 1 || isBoundedString(tags[1], 2, 50)) &&
+        (tags.size() <= 2 || isBoundedString(tags[2], 2, 50)) &&
+        (tags.size() <= 3 || isBoundedString(tags[3], 2, 50)) &&
+        (tags.size() <= 4 || isBoundedString(tags[4], 2, 50)) &&
+        (tags.size() <= 5 || isBoundedString(tags[5], 2, 50)) &&
+        (tags.size() <= 6 || isBoundedString(tags[6], 2, 50)) &&
+        (tags.size() <= 7 || isBoundedString(tags[7], 2, 50)) &&
+        (tags.size() <= 8 || isBoundedString(tags[8], 2, 50)) &&
+        (tags.size() <= 9 || isBoundedString(tags[9], 2, 50)) &&
+        (tags.size() <= 10 || isBoundedString(tags[10], 2, 50)) &&
+        (tags.size() <= 11 || isBoundedString(tags[11], 2, 50)) &&
+        (tags.size() <= 12 || isBoundedString(tags[12], 2, 50)) &&
+        (tags.size() <= 13 || isBoundedString(tags[13], 2, 50)) &&
+        (tags.size() <= 14 || isBoundedString(tags[14], 2, 50));
+    }
+
+    function isValidPromoContent(content) {
+      return hasExactFields(content, [
+          'whatsappMessage', 'instagramCaption', 'reelHook', 'hashtags', 'storefrontCopy'
+        ]) &&
+        isBoundedString(content.whatsappMessage, 10, 1500) &&
+        isBoundedString(content.instagramCaption, 10, 2200) &&
+        isBoundedString(content.reelHook, 5, 300) &&
+        isValidHashtagList(content.hashtags) &&
+        isBoundedString(content.storefrontCopy, 10, 1000);
+    }
+
+    function isValidBulletList(items) {
+      return items is list &&
+        items.size() >= 1 &&
+        items.size() <= 5 &&
+        (items.size() <= 0 || isBoundedString(items[0], 3, 220)) &&
+        (items.size() <= 1 || isBoundedString(items[1], 3, 220)) &&
+        (items.size() <= 2 || isBoundedString(items[2], 3, 220)) &&
+        (items.size() <= 3 || isBoundedString(items[3], 3, 220)) &&
+        (items.size() <= 4 || isBoundedString(items[4], 3, 220));
+    }
+
+    function isValidOptimizationSuggestion(s) {
+      return hasExactFields(s, ['title', 'rationale', 'priority']) &&
+        isBoundedString(s.title, 3, 100) &&
+        isBoundedString(s.rationale, 5, 300) &&
+        s.priority in ['High', 'Medium', 'Low'];
+    }
+
+    function isValidImprovementsList(items) {
+      return items is list &&
+        items.size() >= 1 &&
+        items.size() <= 5 &&
+        (items.size() <= 0 || isValidOptimizationSuggestion(items[0])) &&
+        (items.size() <= 1 || isValidOptimizationSuggestion(items[1])) &&
+        (items.size() <= 2 || isValidOptimizationSuggestion(items[2])) &&
+        (items.size() <= 3 || isValidOptimizationSuggestion(items[3])) &&
+        (items.size() <= 4 || isValidOptimizationSuggestion(items[4]));
+    }
+
+    function isValidOptimizationReport(report) {
+      return hasExactFields(report, [
+          'summary', 'workedWell', 'bottlenecks', 'improvements',
+          'suggestedNextOffer', 'generatedAt', 'aiSource'
+        ]) &&
+        isBoundedString(report.summary, 10, 500) &&
+        isValidBulletList(report.workedWell) &&
+        isValidBulletList(report.bottlenecks) &&
+        isValidImprovementsList(report.improvements) &&
+        isValidOfferConfig(report.suggestedNextOffer) &&
+        isBoundedString(report.generatedAt, 1, 64) &&
+        isValidAISource(report.aiSource);
+    }
+
+    function isValidCampaign(data) {
+      let allowed = [
+        'id', 'version', 'parentCampaignId', 'title', 'status', 'goal',
+        'targetSegment', 'offer', 'promoContent', 'adSpend', 'reportedReach',
+        'aiSource', 'latestOptimization', 'createdAt', 'updatedAt'
+      ];
+      return hasRequiredFields(allowed) &&
+        hasOnlyAllowedFields(allowed) &&
+        isBoundedString(data.id, 1, 64) &&
+        isBoundedInt(data.version, 1, 1000) &&
+        (data.parentCampaignId == null || isBoundedString(data.parentCampaignId, 1, 64)) &&
+        isBoundedString(data.title, 2, 120) &&
+        data.status in ['draft', 'active', 'completed'] &&
+        isBoundedString(data.goal, 2, 300) &&
+        isValidCustomerSegment(data.targetSegment) &&
+        isValidOfferAudit(data.offer) &&
+        isValidPromoContent(data.promoContent) &&
+        isBoundedNumber(data.adSpend, 0, 1000000) &&
+        (data.reportedReach == null || isBoundedInt(data.reportedReach, 0, 10000000)) &&
+        isValidAISource(data.aiSource) &&
+        (data.latestOptimization == null || isValidOptimizationReport(data.latestOptimization)) &&
+        isBoundedString(data.createdAt, 1, 64) &&
+        isBoundedString(data.updatedAt, 1, 64);
+    }
+
+    function isValidRedemption(data) {
+      let allowed = [
+        'id', 'campaignId', 'couponCode', 'orderValue',
+        'discountAmount', 'estimatedUnitCost', 'netProfitContribution',
+        'channel', 'note', 'recordedAt'
+      ];
+      return hasRequiredFields(allowed) &&
+        hasOnlyAllowedFields(allowed) &&
+        isBoundedString(data.id, 1, 64) &&
+        isBoundedString(data.campaignId, 1, 64) &&
+        isBoundedString(data.couponCode, 3, 14) &&
+        isPositiveBoundedNumber(data.orderValue, 1000000) &&
+        isBoundedNumber(data.discountAmount, 0, 1000000) &&
+        isBoundedNumber(data.estimatedUnitCost, 0, 5000000) &&
+        isBoundedNumber(data.netProfitContribution, -5000000, 5000000) &&
+        isValidChannel(data.channel) &&
+        isBoundedString(data.note, 0, 200) &&
+        isBoundedString(data.recordedAt, 1, 64);
+    }
+
+    // ===============================================================
+    // Collection Rules (Strict Owner Isolation)
+    // ===============================================================
+
+    match /users/{userId}/businesses/{businessId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidBusinessProfile(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        isValidBusinessProfile(request.resource.data) &&
+        areImmutableFieldsUnchanged(['id']);
+      allow delete: if isOwner(userId);
+
+      match /campaigns/{campaignId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidCampaign(request.resource.data);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          isValidCampaign(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id', 'createdAt']);
+        allow delete: if isOwner(userId);
+      }
+
+      match /redemptions/{redemptionId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidRedemption(request.resource.data);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          isValidRedemption(request.resource.data) &&
+          areImmutableFieldsUnchanged(['id', 'campaignId', 'recordedAt']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
