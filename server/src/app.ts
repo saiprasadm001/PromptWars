@@ -2,9 +2,11 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { attachAuthUser } from './middleware/auth.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { aiRateLimiter, applySecurityMiddleware } from './middleware/security.js';
 import { aiRouter } from './routes/ai.js';
+import { authRouter } from './routes/auth.js';
 import { healthRouter } from './routes/health.js';
 import { workspaceRouter } from './routes/workspace.js';
 
@@ -14,8 +16,10 @@ export function createApp() {
   const app = express();
 
   applySecurityMiddleware(app);
+  app.use(attachAuthUser);
 
   app.use('/api/health', healthRouter);
+  app.use('/api/auth', authRouter);
   app.use('/api/workspace', workspaceRouter);
   app.use('/api/ai', aiRateLimiter, aiRouter);
 

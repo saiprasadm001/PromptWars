@@ -54,8 +54,9 @@ MarketMate AI connects a merchant's **unit margins**, **local customer cohorts**
 - **Frontend (`client/`):** React 18, TypeScript, Vite, Tailwind CSS (`Warm Merchant Ledger` theme), `lucide-react`, HTML5 Canvas Poster Studio + `qrcode` (client-side scannable WhatsApp QR), custom accessible SVG chart.
 - **Backend (`server/`):** Node.js, Express, TypeScript, `helmet`, `cors`, `express-rate-limit`, `zod`, `@google/genai`.
 - **Shared Core (`shared/`):** `types.ts`, `schemas.ts`, `profitEngine.ts` shared across client, server, and tests.
-- **Persistence:**
-  - **`DEMO DATA` (Default Local Mode):** Atomic file persistence in `server/data/local-store.json` (gitignored, auto-seeded with *Filter & Crumb Bakehouse, Bengaluru*)—survives browser reloads and server restarts with zero cloud setup.
+- **Persistence & Account Isolation:**
+  - **`MY SHOP` (Business Account Mode):** Email/password registration and login using `crypto.scrypt` + per-user random salt, `crypto.timingSafeEqual`, and HMAC-SHA256 `HttpOnly` `SameSite=Lax` session cookies (`SESSION_SECRET`). Each shop's profile, products, campaigns, and redemptions are isolated under `workspacesByUserId[userId]` in `server/data/local-store.json`.
+  - **`DEMO DATA` (1-Click Trial Mode):** Strictly isolated `demoWorkspace` pre-seeded with *Filter & Crumb Bakehouse, Bengaluru*—accessible immediately from the Sign In screen via **"Try Demo Shop"** with zero registration required.
   - **`LIVE DATA` (Optional Firebase Mode):** Activated automatically when `VITE_FIREBASE_*` keys are configured and the merchant signs in via Google Auth (`firestore.rules` enforces strict owner isolation).
 
 ---
@@ -68,6 +69,7 @@ MarketMate AI connects a merchant's **unit margins**, **local customer cohorts**
 ```bash
 cp .env.example .env
 # Edit .env and set:
+#   SESSION_SECRET=your_random_32_plus_char_secret   # Keeps logins valid across restarts
 #   GEMINI_API_KEY=your_google_ai_studio_key
 #   GEMINI_MODEL=your_verified_model_id_from_ai_studio
 ```

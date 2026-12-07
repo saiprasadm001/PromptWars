@@ -208,3 +208,17 @@ export const OptimizeAIOutputSchema = z.object({
   improvements: z.array(OptimizationSuggestionSchema).min(1).max(5),
   suggestedNextOffer: OfferConfigSchema,
 });
+
+export const RegisterInputSchema = z.object({
+  businessName: z.string().trim().min(2, 'Business name must be at least 2 characters').max(100),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
+  password: z
+    .string()
+    .min(8, 'Password must be at least 8 characters')
+    .max(128, 'Password must be 128 characters or fewer'),
+});
+
+export const LoginInputSchema = z.object({
+  email: z.string().trim().toLowerCase().email('Enter a valid email address').max(120),
+  password: z.string().min(1, 'Password is required').max(128),
+});

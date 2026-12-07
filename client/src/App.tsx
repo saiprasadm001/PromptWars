@@ -1,8 +1,9 @@
 import type { User } from 'firebase/auth';
-import { LogIn, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   AISource,
+  AuthUser,
   Campaign,
   CustomerSegment,
   OfferAudit,
@@ -10,11 +11,12 @@ import type {
   WorkspaceSnapshot,
 } from '../../shared/types.js';
 import { AppShell } from './components/AppShell';
+import { AuthScreen } from './components/AuthScreen';
 import { JourneyRail, type WorkflowStageId } from './components/JourneyRail';
+import { fetchAuthMe, logoutBusiness } from './services/authClient';
 import {
   FirebaseLiveRepository,
   isFirebaseConfigured,
-  signInWithGoogleLive,
   signOutLive,
   subscribeToAuth,
 } from './services/firebase';
@@ -41,8 +43,20 @@ export interface LaunchCampaignDraft {
   aiSource: AISource;
 }
 
+const DEMO_SESSION_FLAG = 'mm_demo_mode_active';
+
 export function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [demoActive, setDemoActive] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(DEMO_SESSION_FLAG) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [activeStage, setActiveStage] = useState<WorkflowStageId>('profile');
   const [strategy, setStrategy] = useState<StrategyResponse | null>(null);
@@ -58,6 +72,25 @@ export function App() {
     });
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    fetchAuthMe()
+      .then((res) => {
+        if (!active) return;
+        setAuthUser(res.authenticated ? res.user : null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthUser(null);
+      })
+      .finally(() => {
+        if (active) setAuthChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const repository: WorkspaceRepository = useMemo(() => {
     if (isFirebaseConfigured && firebaseUser) {
       return new FirebaseLiveRepository(firebaseUser.uid);
@@ -65,7 +98,15 @@ export function App() {
     return localDemoRepository;
   }, [firebaseUser]);
 
+  const isEnteredApp = Boolean(authUser || firebaseUser || demoActive);
+
   const loadWorkspace = useCallback(async () => {
+    if (!authChecked) return;
+    if (!isEnteredApp) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setLoadError(null);
     try {
@@ -77,7 +118,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, [repository]);
+  }, [authChecked, isEnteredApp, repository]);
 
   useEffect(() => {
     void loadWorkspace();
@@ -86,6 +127,9 @@ export function App() {
   const handleSaveBusiness = async (draft: BusinessProfileDraft) => {
     const saved = await repository.saveBusiness(draft);
     setWorkspace((prev) => (prev ? { ...prev, business: saved } : prev));
+    if (authUser) {
+      setAuthUser((prev) => (prev ? { ...prev, businessName: saved.name } : prev));
+    }
   };
 
   const handleActivateCampaign = async (campaignDraft: CreateCampaignDraft) => {
@@ -137,8 +181,61 @@ export function App() {
     }
   };
 
-  const authSlot = isFirebaseConfigured ? (
-    firebaseUser ? (
+  const handleAuthenticated = (user: AuthUser) => {
+    try {
+      sessionStorage.removeItem(DEMO_SESSION_FLAG);
+    } catch {
+      // ignore storage restrictions
+    }
+    setDemoActive(false);
+    setStrategy(null);
+    setLaunchDraft(null);
+    setSelectedCampaignId(null);
+    setActiveStage('profile');
+    setAuthUser(user);
+  };
+
+  const handleTryDemo = () => {
+    try {
+      sessionStorage.setItem(DEMO_SESSION_FLAG, 'true');
+    } catch {
+      // ignore storage restrictions
+    }
+    setStrategy(null);
+    setLaunchDraft(null);
+    setSelectedCampaignId(null);
+    setActiveStage('profile');
+    setDemoActive(true);
+  };
+
+  const handleOpenAuth = () => {
+    try {
+      sessionStorage.removeItem(DEMO_SESSION_FLAG);
+    } catch {
+      // ignore storage restrictions
+    }
+    setDemoActive(false);
+    setWorkspace(null);
+  };
+
+  const handleLogout = async () => {
+    await logoutBusiness().catch(() => {});
+    try {
+      sessionStorage.removeItem(DEMO_SESSION_FLAG);
+    } catch {
+      // ignore storage restrictions
+    }
+    setAuthUser(null);
+    setDemoActive(false);
+    setWorkspace(null);
+    setStrategy(null);
+    setLaunchDraft(null);
+    setSelectedCampaignId(null);
+    setActiveStage('profile');
+  };
+
+  const authSlot =
+    isFirebaseConfigured && firebaseUser ? (
       <button
         type="button"
         onClick={() => void signOutLive()}
@@ -147,29 +244,23 @@ export function App() {
         <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
         <span>Sign Out</span>
       </button>
-    ) : (
-      <button
-        type="button"
-        onClick={() => void signInWithGoogleLive()}
-        className="btn-primary px-3 py-1.5 text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer"
-      >
-        <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-        <span>Go Live (Sign In)</span>
-      </button>
-    )
-  ) : null;
+    ) : null;
 
-  if (loading && !workspace) {
+  if (!authChecked || (isEnteredApp && loading && !workspace)) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: 'var(--mm-canvas)' }}>
         <div className="ledger-card p-6 max-w-sm w-full text-center space-y-2">
           <div className="font-display text-lg font-semibold">Opening Merchant Ledger…</div>
           <p className="text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Loading your shop catalog, active coupons, and redemption ledger.
+            Checking your shop session and loading your ledger.
           </p>
         </div>
       </div>
     );
+  }
+
+  if (!isEnteredApp) {
+    return <AuthScreen onAuthenticated={handleAuthenticated} onTryDemo={handleTryDemo} />;
   }
 
   if (loadError || !workspace) {
@@ -192,7 +283,10 @@ export function App() {
     <AppShell
       dataMode={workspace.dataMode}
       businessName={workspace.business.name}
+      authUser={authUser}
       onResetDemo={handleResetDemo}
+      onOpenAuth={handleOpenAuth}
+      onLogout={() => void handleLogout()}
       resetting={resetting}
       authSlot={authSlot}
     >

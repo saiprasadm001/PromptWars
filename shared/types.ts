@@ -14,7 +14,18 @@ export type RedemptionChannel = 'WhatsApp' | 'Instagram' | 'Walk-In' | 'Other';
 
 export type AISource = 'gemini' | 'fallback';
 
-export type DataMode = 'demo' | 'live';
+export type DataMode = 'demo' | 'account' | 'live';
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  businessName: string;
+}
+
+export interface AuthStatusResponse {
+  authenticated: boolean;
+  user: AuthUser | null;
+}
 
 export interface ProductItem {
   id: string;

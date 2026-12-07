@@ -1,26 +1,26 @@
 # MarketMate AI — Execution Handoff (`HANDOFF.md`)
 
 **Branch:** `main`  
-**Current Phase:** Continuation Upgrades & Phase 5 Complete — Locally Verified End-to-End
+**Current Phase:** Business Authentication & Multi-Tenant Isolation Complete
 
 ## Completed Work
-- **Beginner-Friendly UX Across All 4 Stages:**
-  - Replaced finance/marketing jargon with everyday shop language across `JourneyRail.tsx`, `ProfileStage.tsx`, `StrategyStage.tsx`, `ProfitSimulator.tsx`, `LaunchStage.tsx`, `ChannelPreviews.tsx`, `LedgerStage.tsx`, and `ProfitLedgerChart.tsx` ("Selling Price", "Your Cost", "Profit per Sale", "Safe to Discount?", "Who Will Buy From You", "Orders Needed to Profit", "Money Made", "Actual Profit").
-  - Added 1-sentence plain-English guidance on every stage and placed secondary settings behind clean collapsible sections.
-- **100% Free, Anti-Slop Editorial Poster & QR Studio (`client/src/components/PosterStudio.tsx`):**
-  - Extended `POST /api/ai/content` (`shared/types.ts`, `shared/schemas.ts`, `fallbackEngine.ts`, `geminiClient.ts`, `demoSeed.ts`, `firestore.rules`) with concise `posterEyebrow`, `posterHeadline`, `posterSubline`, `posterCta`, `followUpReminder`, and `reelSteps` fields (zero extra AI API calls).
-  - Built HTML5 `<canvas>` generator awaiting `document.fonts.ready` with 2 ready-to-post formats (`1080×1080` Instagram Post, `1080×1920` WhatsApp Status), 2 automatic layouts (Editorial Print Poster default + Real Photo Spotlight when owner uploads a local photo), 4 curated palettes, auto-wrapped/clamped text, scannable WhatsApp QR via `qrcode`, PNG download, native mobile share, and Print Counter Flyer.
-  - Refactored Stage 3 into a clean 2-column layout (Poster Studio on left, tabbed Ready-to-Send Text + collapsed Last-Day Reminder & 15-Sec Reel Guide on right).
-- **Security, Rules & Tests:**
-  - Updated `firestore.rules` (via `firestore-rules-author`) to validate all 11 `PromoContent` fields.
-  - Added Gemini raw JSON normalizer (`geminiClient.ts`) for resilient schema validation.
-  - Verified `npm run typecheck`, `npm run test` (`16/16` passing), and `npm run build`.
-  - Verified live Gemini API integration with `.env` (`geminiReady: true`, live `aiSource: "gemini"` observed on `/api/ai/content`, plus graceful `fallback` handling when free-tier daily quota/503 triggers).
+- **Business Authentication & Security (`server/` & `shared/`):**
+  - Added `AuthUser`, `AuthStatusResponse`, `DataMode: 'demo' | 'account' | 'live'`, `RegisterInputSchema`, and `LoginInputSchema` in `shared/types.ts` and `shared/schemas.ts`.
+  - Implemented `server/src/services/authService.ts` (`crypto.scrypt` with 16-byte random salt, `crypto.timingSafeEqual`, HMAC-SHA256 signed 7-day `HttpOnly` `SameSite=Lax` cookie `mm_session`, `SESSION_SECRET` env var with ephemeral dev fallback).
+  - Implemented `server/src/middleware/auth.ts` (`attachAuthUser`) and `server/src/routes/auth.ts` (`/api/auth/register`, `/api/auth/login`, `/api/auth/logout`, `/api/auth/me`) with strict 10 req / 15 min IP rate limiting on login/register and timing-safe generic 401 errors.
+  - Upgraded `server/src/services/localStore.ts` to separate `users[]`, `workspacesByUserId`, and `demoWorkspace` with legacy store migration, strict per-tenant isolation, and `dataMode: "account"` vs `"demo"`.
+  - Documented `SESSION_SECRET` in `.env.example` and `README.md`.
+- **Frontend Auth UX (`client/`):**
+  - Built editorial `client/src/components/AuthScreen.tsx` (Sign In tab, Create Business Account tab, 1-click **Try Demo Shop** entry, conditional Google Live button only when `VITE_FIREBASE_API_KEY` is configured).
+  - Updated `client/src/components/AppShell.tsx` (`MY SHOP` badge + email + **Log Out** for business accounts; `DEMO DATA` + **Sign In / Save My Shop** in Demo Mode).
+  - Updated `client/src/services/apiClient.ts` (`credentials: 'include'`), `client/src/services/authClient.ts`, and `client/src/App.tsx` (`/api/auth/me` session restore on load, clean state reset on logout/switch).
+- **Automated Tests & Build Verification:**
+  - Added `tests/auth.test.ts` verifying `HttpOnly` cookie registration, hash non-exposure, duplicate 409, generic 401 login rejection, strict tenant isolation (Business A vs Business B vs Demo Mode), and logout clearing `/api/auth/me`.
+  - `npm run typecheck && npm run test && npm run build` passed (`4` test files, `20/20` tests passing).
 
 ## Pending Tasks / Owner Actions
-1. **Push `main` to GitHub:** Resolve `403` push permission (`adityya18` vs `saiprasadm001/PromptWars.git`) and run `git push origin main`.
-2. **Optional Cloud Deployment:** Once ready, deploy `firestore.rules` and Cloud Run container using the commands in `README.md`.
+- None blocking local completion; set `SESSION_SECRET` in `.env` if you want login cookies to survive `npm run dev` process restarts in development.
+- Optional Google Cloud Run / `firestore.rules` deployment remains available via commands in `README.md`.
 
 ## Known Bugs / Notes
-- `git push origin main` previously returned `403` (`Permission to saiprasadm001/PromptWars.git denied to adityya18`); all commits are saved cleanly on local `main`.
-- Existing `.env` key hit Google AI Studio's free-tier daily quota (`20 req/day`) during verification, demonstrating automatic fallback (`aiSource: "fallback"`).
+- `npm run test` passed 20/20 assertions across `profitEngine.test.ts`, `schemas.test.ts`, `api.test.ts`, and `auth.test.ts`.

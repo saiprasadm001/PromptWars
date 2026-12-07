@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { auditOffer, computeRedemptionProfit } from '../../../shared/profitEngine.js';
@@ -17,10 +18,31 @@ export function resolveStorePath(): string {
     : DEFAULT_STORE_PATH;
 }
 
+export interface StoredUser {
+  id: string;
+  email: string;
+  businessName: string;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+export interface WorkspaceData {
+  business: BusinessProfile;
+  campaigns: Campaign[];
+  redemptions: Redemption[];
+}
+
+interface LocalStoreFile {
+  users: StoredUser[];
+  workspacesByUserId: Record<string, WorkspaceData>;
+  demoWorkspace: WorkspaceData;
+}
+
 // Serialize concurrent writes so atomic rename never races under rapid user edits.
 let writeQueue: Promise<void> = Promise.resolve();
 
-async function writeAtomic(filePath: string, data: WorkspaceSnapshot): Promise<void> {
+async function writeAtomic(filePath: string, data: LocalStoreFile): Promise<void> {
   const dir = path.dirname(filePath);
   await fs.mkdir(dir, { recursive: true });
   const tempPath = `${filePath}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`;
@@ -28,53 +50,217 @@ async function writeAtomic(filePath: string, data: WorkspaceSnapshot): Promise<v
   await fs.rename(tempPath, filePath);
 }
 
-function enqueueWrite(filePath: string, data: WorkspaceSnapshot): Promise<void> {
+function enqueueWrite(filePath: string, data: LocalStoreFile): Promise<void> {
   writeQueue = writeQueue.then(() => writeAtomic(filePath, data));
   return writeQueue;
 }
 
-export async function readWorkspace(): Promise<WorkspaceSnapshot> {
+function createFreshDemoData(): WorkspaceData {
+  const seed = createDemoSeed();
+  return {
+    business: seed.business,
+    campaigns: seed.campaigns,
+    redemptions: seed.redemptions,
+  };
+}
+
+function createStarterAccountWorkspace(userId: string, businessName: string): WorkspaceData {
+  const now = new Date().toISOString();
+  return {
+    business: {
+      id: `biz-${userId}`,
+      name: businessName,
+      category: 'Local Shop',
+      location: 'Your Neighborhood',
+      slowHours: 'Tue–Thu, 2:00 PM – 5:00 PM',
+      currency: 'INR',
+      language: 'English',
+      brandTone: 'Warm & Local',
+      monthlyBudget: 1500,
+      products: [
+        {
+          id: 'prod-starter-1',
+          name: 'Signature Item',
+          sellingPrice: 200,
+          unitCost: 80,
+          category: 'Popular',
+        },
+      ],
+      updatedAt: now,
+    },
+    campaigns: [],
+    redemptions: [],
+  };
+}
+
+async function readStoreFile(): Promise<LocalStoreFile> {
   const filePath = resolveStorePath();
   try {
     const raw = await fs.readFile(filePath, 'utf-8');
-    const parsed = JSON.parse(raw) as WorkspaceSnapshot;
-    if (!parsed || !parsed.business || !Array.isArray(parsed.campaigns) || !Array.isArray(parsed.redemptions)) {
-      throw new Error('Malformed store structure');
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+
+    // Handle multi-tenant format
+    if (
+      parsed &&
+      Array.isArray(parsed.users) &&
+      parsed.workspacesByUserId &&
+      typeof parsed.workspacesByUserId === 'object' &&
+      parsed.demoWorkspace &&
+      typeof parsed.demoWorkspace === 'object'
+    ) {
+      return parsed as unknown as LocalStoreFile;
     }
-    return { ...parsed, dataMode: 'demo' };
+
+    // Migrate legacy single-workspace format seamlessly into demoWorkspace
+    if (
+      parsed &&
+      parsed.business &&
+      Array.isArray(parsed.campaigns) &&
+      Array.isArray(parsed.redemptions)
+    ) {
+      const migrated: LocalStoreFile = {
+        users: [],
+        workspacesByUserId: {},
+        demoWorkspace: {
+          business: parsed.business as BusinessProfile,
+          campaigns: parsed.campaigns as Campaign[],
+          redemptions: parsed.redemptions as Redemption[],
+        },
+      };
+      await enqueueWrite(filePath, migrated);
+      return migrated;
+    }
+
+    throw new Error('Malformed store structure');
   } catch {
-    const seeded = createDemoSeed();
-    await enqueueWrite(filePath, seeded);
-    return seeded;
+    const initialized: LocalStoreFile = {
+      users: [],
+      workspacesByUserId: {},
+      demoWorkspace: createFreshDemoData(),
+    };
+    await enqueueWrite(filePath, initialized);
+    return initialized;
   }
 }
 
+function getWorkspaceSlice(store: LocalStoreFile, userId?: string | null): WorkspaceData {
+  if (userId) {
+    const existing = store.workspacesByUserId[userId];
+    if (existing) {
+      return existing;
+    }
+    const user = store.users.find((u) => u.id === userId);
+    const created = createStarterAccountWorkspace(userId, user?.businessName ?? 'My Business');
+    store.workspacesByUserId[userId] = created;
+    return created;
+  }
+  return store.demoWorkspace;
+}
+
+export async function findUserByEmail(email: string): Promise<StoredUser | null> {
+  const normalized = email.trim().toLowerCase();
+  const store = await readStoreFile();
+  return store.users.find((u) => u.email === normalized) ?? null;
+}
+
+export async function findUserById(userId: string): Promise<StoredUser | null> {
+  const store = await readStoreFile();
+  return store.users.find((u) => u.id === userId) ?? null;
+}
+
+export async function createAccountUserAndWorkspace(input: {
+  businessName: string;
+  email: string;
+  passwordSalt: string;
+  passwordHash: string;
+}): Promise<StoredUser | null> {
+  const store = await readStoreFile();
+  const normalizedEmail = input.email.trim().toLowerCase();
+  if (store.users.some((u) => u.email === normalizedEmail)) {
+    return null;
+  }
+
+  const userId = `usr-${crypto.randomUUID()}`;
+  const user: StoredUser = {
+    id: userId,
+    email: normalizedEmail,
+    businessName: input.businessName.trim(),
+    passwordSalt: input.passwordSalt,
+    passwordHash: input.passwordHash,
+    createdAt: new Date().toISOString(),
+  };
+
+  const nextStore: LocalStoreFile = {
+    ...store,
+    users: [...store.users, user],
+    workspacesByUserId: {
+      ...store.workspacesByUserId,
+      [userId]: createStarterAccountWorkspace(userId, user.businessName),
+    },
+  };
+
+  await enqueueWrite(resolveStorePath(), nextStore);
+  return user;
+}
+
+export async function readWorkspace(userId?: string | null): Promise<WorkspaceSnapshot> {
+  const store = await readStoreFile();
+  const slice = getWorkspaceSlice(store, userId);
+  return {
+    dataMode: userId ? 'account' : 'demo',
+    business: slice.business,
+    campaigns: slice.campaigns,
+    redemptions: slice.redemptions,
+  };
+}
+
 export async function saveBusinessProfile(
-  input: Omit<BusinessProfile, 'id' | 'updatedAt'> & { id?: string }
+  input: Omit<BusinessProfile, 'id' | 'updatedAt'> & { id?: string },
+  userId?: string | null
 ): Promise<BusinessProfile> {
-  const store = await readWorkspace();
+  const store = await readStoreFile();
+  const slice = getWorkspaceSlice(store, userId);
   const updatedBusiness: BusinessProfile = {
     ...input,
-    id: input.id || store.business.id || 'biz-local',
+    id: input.id || slice.business.id || (userId ? `biz-${userId}` : 'biz-local'),
     updatedAt: new Date().toISOString(),
   };
 
-  const nextStore: WorkspaceSnapshot = {
-    ...store,
+  const updatedSlice: WorkspaceData = {
+    ...slice,
     business: updatedBusiness,
   };
+
+  const nextStore: LocalStoreFile = userId
+    ? {
+        ...store,
+        users: store.users.map((u) =>
+          u.id === userId ? { ...u, businessName: updatedBusiness.name } : u
+        ),
+        workspacesByUserId: {
+          ...store.workspacesByUserId,
+          [userId]: updatedSlice,
+        },
+      }
+    : {
+        ...store,
+        demoWorkspace: updatedSlice,
+      };
+
   await enqueueWrite(resolveStorePath(), nextStore);
   return updatedBusiness;
 }
 
 export async function createLocalCampaign(
-  input: Omit<Campaign, 'id' | 'createdAt' | 'updatedAt' | 'latestOptimization'> & { id?: string }
+  input: Omit<Campaign, 'id' | 'createdAt' | 'updatedAt' | 'latestOptimization'> & { id?: string },
+  userId?: string | null
 ): Promise<Campaign> {
-  const store = await readWorkspace();
+  const store = await readStoreFile();
+  const slice = getWorkspaceSlice(store, userId);
   const now = new Date().toISOString();
   const targetProduct =
-    store.business.products.find((p) => p.id === input.offer.targetProductId) ??
-    store.business.products[0];
+    slice.business.products.find((p) => p.id === input.offer.targetProductId) ??
+    slice.business.products[0];
 
   const reauditedOffer = targetProduct
     ? auditOffer(input.offer, targetProduct, input.adSpend)
@@ -89,29 +275,39 @@ export async function createLocalCampaign(
     updatedAt: now,
   };
 
-  const nextStore: WorkspaceSnapshot = {
-    ...store,
-    campaigns: [newCampaign, ...store.campaigns],
+  const updatedSlice: WorkspaceData = {
+    ...slice,
+    campaigns: [newCampaign, ...slice.campaigns],
   };
+
+  const nextStore: LocalStoreFile = userId
+    ? {
+        ...store,
+        workspacesByUserId: { ...store.workspacesByUserId, [userId]: updatedSlice },
+      }
+    : { ...store, demoWorkspace: updatedSlice };
+
   await enqueueWrite(resolveStorePath(), nextStore);
   return newCampaign;
 }
 
 export async function patchLocalCampaign(
   campaignId: string,
-  patch: Partial<Pick<Campaign, 'status' | 'adSpend' | 'reportedReach' | 'latestOptimization' | 'promoContent'>>
+  patch: Partial<Pick<Campaign, 'status' | 'adSpend' | 'reportedReach' | 'latestOptimization' | 'promoContent'>>,
+  userId?: string | null
 ): Promise<Campaign | null> {
-  const store = await readWorkspace();
-  const index = store.campaigns.findIndex((c) => c.id === campaignId);
+  const store = await readStoreFile();
+  const slice = getWorkspaceSlice(store, userId);
+  const index = slice.campaigns.findIndex((c) => c.id === campaignId);
   if (index === -1) {
     return null;
   }
 
-  const existing = store.campaigns[index];
+  const existing = slice.campaigns[index];
   const nextAdSpend = patch.adSpend !== undefined ? patch.adSpend : existing.adSpend;
   const targetProduct =
-    store.business.products.find((p) => p.id === existing.offer.targetProductId) ??
-    store.business.products[0];
+    slice.business.products.find((p) => p.id === existing.offer.targetProductId) ??
+    slice.business.products[0];
 
   const updatedOffer =
     patch.adSpend !== undefined && targetProduct
@@ -126,26 +322,38 @@ export async function patchLocalCampaign(
     updatedAt: new Date().toISOString(),
   };
 
-  const campaigns = [...store.campaigns];
+  const campaigns = [...slice.campaigns];
   campaigns[index] = updated;
+  const updatedSlice: WorkspaceData = { ...slice, campaigns };
 
-  await enqueueWrite(resolveStorePath(), { ...store, campaigns });
+  const nextStore: LocalStoreFile = userId
+    ? {
+        ...store,
+        workspacesByUserId: { ...store.workspacesByUserId, [userId]: updatedSlice },
+      }
+    : { ...store, demoWorkspace: updatedSlice };
+
+  await enqueueWrite(resolveStorePath(), nextStore);
   return updated;
 }
 
-export async function logLocalRedemption(input: {
-  campaignId: string;
-  orderValue: number;
-  channel: Redemption['channel'];
-  note?: string;
-}): Promise<Redemption | null> {
-  const store = await readWorkspace();
-  const campaign = store.campaigns.find((c) => c.id === input.campaignId);
+export async function logLocalRedemption(
+  input: {
+    campaignId: string;
+    orderValue: number;
+    channel: Redemption['channel'];
+    note?: string;
+  },
+  userId?: string | null
+): Promise<Redemption | null> {
+  const store = await readStoreFile();
+  const slice = getWorkspaceSlice(store, userId);
+  const campaign = slice.campaigns.find((c) => c.id === input.campaignId);
   if (!campaign) {
     return null;
   }
 
-  const math = computeRedemptionProfit(input.orderValue, campaign, store.business.products);
+  const math = computeRedemptionProfit(input.orderValue, campaign, slice.business.products);
   const redemption: Redemption = {
     id: `red-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
     campaignId: campaign.id,
@@ -159,15 +367,31 @@ export async function logLocalRedemption(input: {
     recordedAt: new Date().toISOString(),
   };
 
-  await enqueueWrite(resolveStorePath(), {
-    ...store,
-    redemptions: [redemption, ...store.redemptions],
-  });
+  const updatedSlice: WorkspaceData = {
+    ...slice,
+    redemptions: [redemption, ...slice.redemptions],
+  };
+
+  const nextStore: LocalStoreFile = userId
+    ? {
+        ...store,
+        workspacesByUserId: { ...store.workspacesByUserId, [userId]: updatedSlice },
+      }
+    : { ...store, demoWorkspace: updatedSlice };
+
+  await enqueueWrite(resolveStorePath(), nextStore);
   return redemption;
 }
 
 export async function resetWorkspace(): Promise<WorkspaceSnapshot> {
-  const fresh = createDemoSeed();
-  await enqueueWrite(resolveStorePath(), fresh);
-  return fresh;
+  const store = await readStoreFile();
+  const freshDemo = createFreshDemoData();
+  await enqueueWrite(resolveStorePath(), {
+    ...store,
+    demoWorkspace: freshDemo,
+  });
+  return {
+    dataMode: 'demo',
+    ...freshDemo,
+  };
 }

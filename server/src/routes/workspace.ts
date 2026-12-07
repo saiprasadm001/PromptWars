@@ -16,9 +16,9 @@ import {
 
 export const workspaceRouter = Router();
 
-workspaceRouter.get('/', async (_req, res, next) => {
+workspaceRouter.get('/', async (req, res, next) => {
   try {
-    const snapshot = await readWorkspace();
+    const snapshot = await readWorkspace(req.user?.id ?? null);
     res.json(snapshot);
   } catch (err) {
     next(err);
@@ -36,7 +36,7 @@ workspaceRouter.put('/business', async (req, res, next) => {
       return;
     }
 
-    const updated = await saveBusinessProfile(parsed.data);
+    const updated = await saveBusinessProfile(parsed.data, req.user?.id ?? null);
     res.json(updated);
   } catch (err) {
     next(err);
@@ -54,7 +54,7 @@ workspaceRouter.post('/campaigns', async (req, res, next) => {
       return;
     }
 
-    const created = await createLocalCampaign(parsed.data);
+    const created = await createLocalCampaign(parsed.data, req.user?.id ?? null);
     res.status(201).json(created);
   } catch (err) {
     next(err);
@@ -72,7 +72,7 @@ workspaceRouter.patch('/campaigns/:id', async (req, res, next) => {
       return;
     }
 
-    const updated = await patchLocalCampaign(req.params.id, parsed.data);
+    const updated = await patchLocalCampaign(req.params.id, parsed.data, req.user?.id ?? null);
     if (!updated) {
       res.status(404).json({ error: 'Campaign not found' });
       return;
@@ -95,7 +95,7 @@ workspaceRouter.post('/redemptions', async (req, res, next) => {
       return;
     }
 
-    const created = await logLocalRedemption(parsed.data);
+    const created = await logLocalRedemption(parsed.data, req.user?.id ?? null);
     if (!created) {
       res.status(404).json({ error: 'Referenced campaign not found' });
       return;
@@ -107,8 +107,12 @@ workspaceRouter.post('/redemptions', async (req, res, next) => {
   }
 });
 
-workspaceRouter.post('/reset', async (_req, res, next) => {
+workspaceRouter.post('/reset', async (req, res, next) => {
   try {
+    if (req.user) {
+      res.status(403).json({ error: 'Demo reset is only available in Demo Mode' });
+      return;
+    }
     const fresh = await resetWorkspace();
     res.json(fresh);
   } catch (err) {
