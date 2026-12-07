@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+client/dist/
+server/dist/
+dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+serviceAccount*.json
+
+# Local runtime persistence & logs
+server/data/local-store.json
+server/data/*.tmp
+*.log
+npm-debug.log*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
