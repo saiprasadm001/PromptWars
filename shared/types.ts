@@ -72,6 +72,12 @@ export interface PromoContent {
   reelHook: string;
   hashtags: string[];
   storefrontCopy: string;
+  posterEyebrow: string;
+  posterHeadline: string;
+  posterSubline: string;
+  posterCta: string;
+  followUpReminder: string;
+  reelSteps: string[];
 }
 
 export interface OptimizationSuggestion {

@@ -129,6 +129,12 @@ describe('MarketMate AI API Integration', () => {
     expect(contentRes.body.whatsappMessage).toContain('CHAI300');
     expect(contentRes.body.instagramCaption).toContain('CHAI300');
     expect(contentRes.body.storefrontCopy).toContain('CHAI300');
+    expect(contentRes.body.posterEyebrow).toBeTruthy();
+    expect(contentRes.body.posterHeadline).toBeTruthy();
+    expect(contentRes.body.posterSubline).toBeTruthy();
+    expect(contentRes.body.posterCta).toContain('CHAI300');
+    expect(contentRes.body.followUpReminder).toContain('CHAI300');
+    expect(contentRes.body.reelSteps.length).toBeGreaterThanOrEqual(1);
 
     const optRes = await request(app).post('/api/ai/optimize').send({
       business: ws.body.business,

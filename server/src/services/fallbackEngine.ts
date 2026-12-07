@@ -178,6 +178,16 @@ export function generateFallbackContent(input: {
   const tagBase = shop.replace(/[^A-Za-z0-9]/g, '').slice(0, 14) || 'LocalShop';
   const locTag = loc.split(',')[0].replace(/[^A-Za-z0-9]/g, '').slice(0, 14) || 'Neighborhood';
 
+  const offerShort =
+    input.offer.type === 'percent'
+      ? `${input.offer.value}% off`
+      : `Save ${formatMoney(input.offer.value, input.business.currency)}`;
+  const minShort =
+    input.offer.minOrderValue > 0
+      ? `on bills ${formatMoney(input.offer.minOrderValue, input.business.currency)}+`
+      : 'on your order';
+  const slowEyebrow = input.business.slowHours.split(',')[0]?.trim().slice(0, 24).toUpperCase() || 'LIMITED TIME OFFER';
+
   if (lang === 'Hinglish') {
     return {
       whatsappMessage: `Namaste ${loc} fam! ${shop} mein aaj ka special: ${headline}${minText}. ${businessSlowNote(input.business.slowHours)} Counter ya WhatsApp order par code *${code}* use karein (valid ${input.offer.validDays} days).`,
@@ -185,6 +195,16 @@ export function generateFallbackContent(input: {
       reelHook: `POV: ${loc} mein jab craving hit kare aur code ${code} bill bachaye.`,
       hashtags: [`#${tagBase}`, `#${locTag}Specials`, '#SupportLocal', '#HinglishOffers', `#${code}`],
       storefrontCopy: `${shop} Counter Offer: ${headline}${minText}. Billing ke waqt code ${code} batayein (valid ${input.offer.validDays} days).`,
+      posterEyebrow: slowEyebrow,
+      posterHeadline: `${offerShort} Aaj Ka Special`,
+      posterSubline: `${offerShort} ${minShort} · ${input.offer.validDays} days`,
+      posterCta: `Counter par code ${code} dikhayein`,
+      followUpReminder: `Last chance ${loc} fam! ${shop} par ${offerShort} offer khatam ho raha hai — aaj hi code ${code} use karein.`,
+      reelSteps: [
+        'Hook (2s): Apna best-selling item fresh serve karte hue dikhayein.',
+        `Offer (5s): Seedha bolein — "${offerShort} ${minShort}".`,
+        `Code (3s): Screen par likhein "Code: ${code}".`,
+      ],
     };
   }
 
@@ -195,6 +215,16 @@ export function generateFallbackContent(input: {
       reelHook: `${loc} में स्वाद और बचत का सही मेल — आज ही आज़माएं।`,
       hashtags: [`#${tagBase}`, `#${locTag}`, '#LocalBusiness', '#SpecialOffer', `#${code}`],
       storefrontCopy: `${shop} विशेष सूचना: ${headline}${minText}। बिलिंग के समय कूपन कोड ${code} बताएं।`,
+      posterEyebrow: 'खास स्थानीय ऑफ़र',
+      posterHeadline: `${offerShort} विशेष बचत`,
+      posterSubline: `${offerShort} ${minShort}`,
+      posterCta: `काउंटर पर कोड ${code} दिखाएं`,
+      followUpReminder: `अंतिम मौका! ${shop} का ${offerShort} ऑफ़र जल्द समाप्त हो रहा है। आज ही कोड ${code} का लाभ लें।`,
+      reelSteps: [
+        'शुरुआत (2s): अपने मुख्य उत्पाद का क्लोज़-अप दिखाएं।',
+        `ऑफ़र (5s): "${offerShort} ${minShort}" साफ़ बताएं।`,
+        `कोड (3s): स्क्रीन पर कोड ${code} दिखाएं।`,
+      ],
     };
   }
 
@@ -205,6 +235,16 @@ export function generateFallbackContent(input: {
       reelHook: `${loc}-இல் உங்கள் மாலை நேர ஸ்பெஷல் இப்போது ${code} உடன்!`,
       hashtags: [`#${tagBase}`, `#${locTag}`, '#TamilNaduLocal', '#ShopLocal', `#${code}`],
       storefrontCopy: `${shop} கவுண்டர் சலுகை: ${headline}${minText}. பில்லிங் செய்யும்போது ${code} குறியீட்டை குறிப்பிடவும்.`,
+      posterEyebrow: 'சிறப்பு சலுகை',
+      posterHeadline: `${offerShort} சிறப்பு தள்ளுபடி`,
+      posterSubline: `${offerShort} ${minShort}`,
+      posterCta: `கவுண்டரில் ${code} காட்டவும்`,
+      followUpReminder: `கடைசி வாய்ப்பு! ${shop}-இல் ${offerShort} சலுகை இன்று முடிகிறது — ${code} குறியீட்டை பயன்படுத்துங்கள்.`,
+      reelSteps: [
+        'துவக்கம் (2s): உங்கள் சிறப்பு பொருளை நேரில் காட்டவும்.',
+        `சலுகை (5s): "${offerShort} ${minShort}" எனக் கூறவும்.`,
+        `குறியீடு (3s): திரையில் ${code} குறியீட்டை காட்டவும்.`,
+      ],
     };
   }
 
@@ -215,6 +255,16 @@ export function generateFallbackContent(input: {
       reelHook: `POV: Encuentras tu rincón favorito en ${loc} y ahorras con el código ${code}.`,
       hashtags: [`#${tagBase}`, `#${locTag}`, '#ComercioLocal', '#OfertaLocal', `#${code}`],
       storefrontCopy: `Promo en tienda (${shop}): ${headline}${minText}. Menciona el código ${code} en caja.`,
+      posterEyebrow: 'OFERTA LOCAL',
+      posterHeadline: `${offerShort} Para Ti`,
+      posterSubline: `${offerShort} ${minShort} · ${input.offer.validDays} días`,
+      posterCta: `Muestra el código ${code}`,
+      followUpReminder: `¡Último día! Aprovecha ${offerShort} en ${shop} antes de que termine usando el código ${code}.`,
+      reelSteps: [
+        'Inicio (2s): Muestra tu producto estrella recién hecho.',
+        `Oferta (5s): Di claro "${offerShort} ${minShort}".`,
+        `Código (3s): Pon en pantalla "Código: ${code}".`,
+      ],
     };
   }
 
@@ -224,6 +274,16 @@ export function generateFallbackContent(input: {
     reelHook: `Stop scrolling if you are near ${loc} — here is your ${code} reason to drop by ${shop}.`,
     hashtags: [`#${tagBase}`, `#${locTag}Local`, '#NeighborhoodGems', '#ShopSmall', `#${code}`],
     storefrontCopy: `${shop} Counter Special (${input.business.slowHours}): ${headline}${minText}. Use coupon code ${code} at checkout.`,
+    posterEyebrow: slowEyebrow,
+    posterHeadline: `${offerShort} Local Treat`,
+    posterSubline: `${offerShort} ${minShort} · Valid ${input.offer.validDays} days`,
+    posterCta: `Show code ${code} at counter`,
+    followUpReminder: `Last day to save! Visit ${shop} or reply before closing with code ${code} for ${offerShort} ${minShort}.`,
+    reelSteps: [
+      'Hook (2s): Show your featured item fresh at the counter.',
+      `Show Deal (5s): Say "${offerShort} ${minShort}" in one breath.`,
+      `Show Code (3s): Add big text "Code: ${code}" at the end.`,
+    ],
   };
 }
 

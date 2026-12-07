@@ -11,13 +11,13 @@ MarketMate AI connects a merchant's **unit margins**, **local customer cohorts**
 
 | # | Challenge Requirement | Implementation in MarketMate AI |
 | :---: | :--- | :--- |
-| **1** | **Business profile creation** | **Stage 01 (`Shop & Margins`)**: Shop identity, neighborhood, slow hours, currency (`INR`, `USD`, `EUR`, `GBP`), promo language (`English`, `Hindi`, `Hinglish`, `Tamil`, `Spanish`), brand voice, and product catalog with live gross margin `%` and unit profit math. |
-| **2** | **AI-generated social captions & promo content** | **Stage 03 (`Launch Studio`)**: Calls `POST /api/ai/content` to generate WhatsApp Broadcast copy (with live `https://wa.me/?text=...` link), Instagram caption + Reel hook + hashtags, and Storefront/Google Business copy embedding the campaign coupon code. |
-| **3** | **Campaign suggestions based on products & audiences** | **Stage 02 (`Strategy & Offers`)**: Calls `POST /api/ai/strategy` to produce 3 actionable campaigns explicitly linked to the shop's catalog items and slow hours. |
-| **4** | **Potential customer group identification** | **Stage 02 (`Strategy & Offers`)**: Identifies 3–4 local customer cohorts with buying triggers, preferred channel (`WhatsApp`, `Instagram`, `Walk-In`), and peak hours. |
-| **5** | **Promotional offers & discount recommendations** | **Stage 02 (`Profit-Guard Simulator`)**: Audits `%`, `flat`, and `bundle` offers against real unit costs (`shared/profitEngine.ts`), computing post-discount margin `%`, breakeven orders, and `Healthy / Thin / Unprofitable` alerts. |
-| **6** | **Basic marketing performance analytics** | **Stage 04 (`Ledger & Improve`)**: 2-tap Counter Redemption Logger + Profit & Attribution Ledger computing real redemptions, gross revenue, discount cost, net profit contribution, average basket, channel split, and ROI, rendered with an accessible custom SVG chart. |
-| **7** | **Improvements based on campaign results** | **Stage 04 (`AI Optimizer & v2 Loop`)**: Calls `POST /api/ai/optimize` on actual recorded redemptions to diagnose bottlenecks, rank improvements, and spawn a pre-filled **v2** campaign in 1 click. |
+| **1** | **Business profile creation** | **Step 01 (`Your Shop`)**: Shop identity, area, currency (`INR`, `USD`, `EUR`, `GBP`), message language (`English`, `Hindi`, `Hinglish`, `Tamil`, `Spanish`), optional preferences, and item list showing **Selling Price**, **Your Cost**, and **Profit per Sale**. |
+| **2** | **AI-generated social captions & promo content** | **Step 03 (`Poster & Copy`)**: Calls `POST /api/ai/content` to generate localized WhatsApp, Instagram, and Storefront copy plus concise poster text, a last-day reminder, and a 15-sec reel guide—alongside a **100% free HTML5 Canvas Poster & QR Studio** exporting crisp `1080×1080` and `1080×1920` PNGs and printable counter flyers. |
+| **3** | **Campaign suggestions based on products & audiences** | **Step 02 (`Offers & Buyers`)**: Calls `POST /api/ai/strategy` to suggest 3 ready-to-run offer ideas tied directly to the shop's items and slow hours. |
+| **4** | **Potential customer group identification** | **Step 02 (`Offers & Buyers`)**: Shows **Who Will Buy From You** cards with buying reasons, peak hours, and best channel (`WhatsApp`, `Instagram`, `Walk-In`). |
+| **5** | **Promotional offers & discount recommendations** | **Step 02 (`Safe to Discount?`)**: Audits `%`, `flat`, and `combo` offers against real item costs (`shared/profitEngine.ts`), showing **Profit per Sale**, **Orders Needed to Profit**, and **Safe Profit / Tight Profit / Losing Money!** alerts. |
+| **6** | **Basic marketing performance analytics** | **Step 04 (`Sales & Improve`)**: 2-tap **Record a Coupon Sale** logger computing **Coupons Used**, **Money Made**, **Discounts Given**, **Actual Profit**, **Average Bill**, and channel split with an accessible custom SVG chart. |
+| **7** | **Improvements based on campaign results** | **Step 04 (`How to Improve Your Next Offer`)**: Calls `POST /api/ai/optimize` on real logged sales to diagnose what worked, what held back profit, and launch an improved **v2** promotion in 1 click. |
 
 ---
 
@@ -51,7 +51,7 @@ MarketMate AI connects a merchant's **unit margins**, **local customer cohorts**
 
 ## Tech Stack & Data Provenance
 
-- **Frontend (`client/`):** React 18, TypeScript, Vite, Tailwind CSS (`Warm Merchant Ledger` theme), `lucide-react`, custom accessible SVG chart.
+- **Frontend (`client/`):** React 18, TypeScript, Vite, Tailwind CSS (`Warm Merchant Ledger` theme), `lucide-react`, HTML5 Canvas Poster Studio + `qrcode` (client-side scannable WhatsApp QR), custom accessible SVG chart.
 - **Backend (`server/`):** Node.js, Express, TypeScript, `helmet`, `cors`, `express-rate-limit`, `zod`, `@google/genai`.
 - **Shared Core (`shared/`):** `types.ts`, `schemas.ts`, `profitEngine.ts` shared across client, server, and tests.
 - **Persistence:**

@@ -1,4 +1,4 @@
-import { ArrowRight, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowRight, ChevronDown, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   CURRENCY_META,
@@ -34,6 +34,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
   const [brandTone, setBrandTone] = useState<BrandTone>(business.brandTone);
   const [monthlyBudget, setMonthlyBudget] = useState<number>(business.monthlyBudget);
   const [products, setProducts] = useState<ProductItem[]>(business.products);
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -85,7 +86,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
     name: name.trim(),
     category: category.trim(),
     location: location.trim(),
-    slowHours: slowHours.trim(),
+    slowHours: slowHours.trim() || 'Weekday afternoons',
     currency,
     language,
     brandTone,
@@ -106,23 +107,23 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
 
     const draft = buildDraft();
     if (!draft.name || !draft.category || !draft.location) {
-      setErrorMessage('Please fill in your shop name, category, and neighborhood/city.');
+      setErrorMessage('Please enter your shop name, type of business, and neighborhood/city.');
       return;
     }
     if (draft.products.some((p) => !p.name || p.sellingPrice <= 0 || p.unitCost < 0)) {
-      setErrorMessage('Every product needs a name, selling price > 0, and unit cost ≥ 0.');
+      setErrorMessage('Each item needs a name, a Selling Price above 0, and Your Cost (0 or more).');
       return;
     }
 
     setSaving(true);
     try {
       await onSave(draft);
-      setStatusMessage('Shop profile and product margins saved.');
+      setStatusMessage('Shop details and item profits saved.');
       if (goNext) {
         onProceedToStrategy();
       }
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : 'Unable to save profile.');
+      setErrorMessage(err instanceof Error ? err.message : 'Unable to save shop details.');
     } finally {
       setSaving(false);
     }
@@ -142,33 +143,33 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
             className="text-xs font-semibold uppercase tracking-wider mb-1"
             style={{ color: 'var(--mm-highlight)' }}
           >
-            Stage 01 · Shop &amp; Unit Economics
+            Step 1 of 4 · Your Shop &amp; Prices
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold">
-            Merchant Ledger &amp; Product Margins
+            Tell Us About Your Shop
           </h1>
           <p className="text-sm mt-1" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Enter your selling prices and real unit costs once. Every AI offer will be audited against these margins.
+            Enter your items, selling prices, and what each item costs you — we will make sure you never offer a money-losing discount.
           </p>
         </div>
 
         <div className="ledger-panel px-4 py-2.5 flex items-center gap-4 shrink-0">
           <div>
-            <div className="text-[11px] uppercase tracking-wide" style={{ color: 'var(--mm-ink-secondary)' }}>
-              Catalog Items
+            <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
+              Your Items
             </div>
             <div className="font-mono-tabular text-lg font-semibold">{products.length}</div>
           </div>
           <div className="h-7 w-px" style={{ backgroundColor: 'var(--mm-border)' }} aria-hidden="true" />
           <div>
-            <div className="text-[11px] uppercase tracking-wide" style={{ color: 'var(--mm-ink-secondary)' }}>
-              Avg Gross Margin
+            <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
+              Avg Profit Margin
             </div>
             <div
               className="font-mono-tabular text-lg font-semibold"
               style={{ color: avgMargin >= 20 ? 'var(--mm-healthy-ink)' : 'var(--mm-thin-ink)' }}
             >
-              {avgMargin.toFixed(1)}%
+              {avgMargin.toFixed(0)}%
             </div>
           </div>
         </div>
@@ -177,12 +178,12 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <section className="lg:col-span-5 ledger-card p-5 space-y-4" aria-labelledby="shop-details-heading">
           <h2 id="shop-details-heading" className="font-display text-lg font-semibold">
-            Business Identity
+            Shop Basics
           </h2>
 
           <div>
             <label htmlFor="biz-name" className="block text-xs font-semibold mb-1">
-              Business Name
+              Shop Name
             </label>
             <input
               id="biz-name"
@@ -198,7 +199,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="biz-category" className="block text-xs font-semibold mb-1">
-                Shop Category
+                Type of Business
               </label>
               <input
                 id="biz-category"
@@ -207,13 +208,13 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
                 className="input-ledger"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                placeholder="Cafe, Salon, Boutique..."
+                placeholder="Bakery, Cafe, Salon..."
               />
             </div>
 
             <div>
               <label htmlFor="biz-location" className="block text-xs font-semibold mb-1">
-                Neighborhood &amp; City
+                Area &amp; City
               </label>
               <input
                 id="biz-location"
@@ -225,21 +226,6 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
                 placeholder="Indiranagar, Bengaluru"
               />
             </div>
-          </div>
-
-          <div>
-            <label htmlFor="biz-slow-hours" className="block text-xs font-semibold mb-1">
-              Slow Hours / Goal Window
-            </label>
-            <input
-              id="biz-slow-hours"
-              type="text"
-              required
-              className="input-ledger"
-              value={slowHours}
-              onChange={(e) => setSlowHours(e.target.value)}
-              placeholder="Tue–Thu, 2:30 PM – 5:30 PM"
-            />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
@@ -263,7 +249,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
 
             <div>
               <label htmlFor="biz-language" className="block text-xs font-semibold mb-1">
-                Promo Language
+                Message Language
               </label>
               <select
                 id="biz-language"
@@ -280,39 +266,73 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label htmlFor="biz-tone" className="block text-xs font-semibold mb-1">
-                Brand Voice
-              </label>
-              <select
-                id="biz-tone"
-                className="input-ledger"
-                value={brandTone}
-                onChange={(e) => setBrandTone(e.target.value as BrandTone)}
-              >
-                {TONES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="biz-budget" className="block text-xs font-semibold mb-1">
-                Monthly Promo Budget ({CURRENCY_META[currency].symbol})
-              </label>
-              <input
-                id="biz-budget"
-                type="number"
-                min={0}
-                step={50}
-                className="input-ledger font-mono-tabular"
-                value={monthlyBudget}
-                onChange={(e) => setMonthlyBudget(Number(e.target.value))}
+          <div className="pt-2 border-t" style={{ borderColor: 'var(--mm-border)' }}>
+            <button
+              type="button"
+              onClick={() => setShowAdvanced((v) => !v)}
+              aria-expanded={showAdvanced}
+              className="w-full flex items-center justify-between text-xs font-semibold py-1 cursor-pointer"
+              style={{ color: 'var(--mm-ink-secondary)' }}
+            >
+              <span>Optional: Slow Hours, Tone &amp; Monthly Budget</span>
+              <ChevronDown
+                className={`w-4 h-4 transition-transform ${showAdvanced ? 'rotate-180' : ''}`}
+                aria-hidden="true"
               />
-            </div>
+            </button>
+
+            {showAdvanced && (
+              <div className="space-y-3 pt-3">
+                <div>
+                  <label htmlFor="biz-slow-hours" className="block text-xs font-semibold mb-1">
+                    Quiet / Slow Hours You Want to Fill
+                  </label>
+                  <input
+                    id="biz-slow-hours"
+                    type="text"
+                    className="input-ledger"
+                    value={slowHours}
+                    onChange={(e) => setSlowHours(e.target.value)}
+                    placeholder="Tue–Thu, 2:30 PM – 5:30 PM"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="biz-tone" className="block text-xs font-semibold mb-1">
+                      Writing Style
+                    </label>
+                    <select
+                      id="biz-tone"
+                      className="input-ledger"
+                      value={brandTone}
+                      onChange={(e) => setBrandTone(e.target.value as BrandTone)}
+                    >
+                      {TONES.map((t) => (
+                        <option key={t} value={t}>
+                          {t}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="biz-budget" className="block text-xs font-semibold mb-1">
+                      Monthly Ad Budget ({CURRENCY_META[currency].symbol})
+                    </label>
+                    <input
+                      id="biz-budget"
+                      type="number"
+                      min={0}
+                      step={50}
+                      className="input-ledger font-mono-tabular"
+                      value={monthlyBudget}
+                      onChange={(e) => setMonthlyBudget(Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -320,10 +340,10 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 id="catalog-heading" className="font-display text-lg font-semibold">
-                Product &amp; Service Margin Catalog
+                Items You Sell
               </h2>
               <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Gross margin % and unit profit update live as you edit prices and costs.
+                We calculate your <strong>Profit per Sale</strong> automatically as you type.
               </p>
             </div>
             <button
@@ -353,11 +373,11 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
               return (
                 <div
                   key={product.id}
-                  className="p-3.5 rounded-xl border space-y-3"
+                  className="p-3.5 rounded-xl border space-y-2.5"
                   style={{ backgroundColor: 'var(--mm-canvas)', borderColor: 'var(--mm-border)' }}
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                    <div className="sm:col-span-5">
+                    <div className="sm:col-span-6">
                       <label htmlFor={`prod-name-${index}`} className="block text-[11px] font-semibold mb-1">
                         Item Name
                       </label>
@@ -373,22 +393,8 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
                     </div>
 
                     <div className="sm:col-span-3">
-                      <label htmlFor={`prod-cat-${index}`} className="block text-[11px] font-semibold mb-1">
-                        Category
-                      </label>
-                      <input
-                        id={`prod-cat-${index}`}
-                        type="text"
-                        className="input-ledger text-sm"
-                        value={product.category}
-                        onChange={(e) => handleProductChange(index, 'category', e.target.value)}
-                        placeholder="Bakery"
-                      />
-                    </div>
-
-                    <div className="sm:col-span-2">
                       <label htmlFor={`prod-price-${index}`} className="block text-[11px] font-semibold mb-1">
-                        Price ({CURRENCY_META[currency].symbol})
+                        Selling Price ({CURRENCY_META[currency].symbol})
                       </label>
                       <input
                         id={`prod-price-${index}`}
@@ -404,9 +410,9 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
                       />
                     </div>
 
-                    <div className="sm:col-span-2">
+                    <div className="sm:col-span-3">
                       <label htmlFor={`prod-cost-${index}`} className="block text-[11px] font-semibold mb-1">
-                        Cost ({CURRENCY_META[currency].symbol})
+                        Your Cost ({CURRENCY_META[currency].symbol})
                       </label>
                       <input
                         id={`prod-cost-${index}`}
@@ -423,16 +429,19 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between gap-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-mono-tabular text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
+                        Profit per Sale:{' '}
+                        <strong style={{ color: 'var(--mm-ink)' }}>
+                          {formatMoney(unitProfit, currency)}
+                        </strong>
+                      </span>
                       <span
                         className="font-mono-tabular text-xs font-semibold px-2.5 py-0.5 rounded-full"
                         style={badgeStyle}
                       >
-                        {marginPct.toFixed(1)}% margin
-                      </span>
-                      <span className="font-mono-tabular text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-                        Unit Profit: <strong style={{ color: 'var(--mm-ink)' }}>{formatMoney(unitProfit, currency)}</strong>
+                        {marginPct.toFixed(0)}% kept
                       </span>
                     </div>
 
@@ -482,7 +491,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
           className="btn-secondary px-4 py-2.5 text-sm inline-flex items-center gap-2 cursor-pointer"
         >
           <Save className="w-4 h-4" aria-hidden="true" />
-          <span>{saving ? 'Saving…' : 'Save Shop & Margins'}</span>
+          <span>{saving ? 'Saving…' : 'Save Changes'}</span>
         </button>
 
         <button
@@ -491,7 +500,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
           onClick={(e) => handleSubmit(e as unknown as FormEvent, true)}
           className="btn-primary px-5 py-2.5 text-sm inline-flex items-center gap-2 cursor-pointer"
         >
-          <span>Save &amp; Build Strategy</span>
+          <span>Save &amp; Find Customers</span>
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
         </button>
       </div>

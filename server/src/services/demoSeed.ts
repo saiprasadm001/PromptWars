@@ -96,6 +96,17 @@ export function createDemoSeed(): WorkspaceSnapshot {
       hashtags: ['#IndiranagarEats', '#BengaluruCafes', '#FilterCoffee', '#NeighborhoodBakery', '#CRUMB15'],
       storefrontCopy:
         'Afternoon Bakehouse Pause (Tue–Thu, 2:30–5:30 PM): Mention code CRUMB15 at the counter for 15% off bills ₹350 and above.',
+      posterEyebrow: 'WEEKDAY 2:30–5:30 PM',
+      posterHeadline: 'Afternoon Coffee & Roll',
+      posterSubline: '15% off orders ₹350+ on Tue–Thu',
+      posterCta: 'Show code CRUMB15 at counter',
+      followUpReminder:
+        'Last chance this week! Drop by Filter & Crumb before 5:30 PM or reply with CRUMB15 for 15% off orders ₹350+.',
+      reelSteps: [
+        'Hook (2s): Pouring fresh filter coffee beside warm cardamom rolls.',
+        'Show Product (5s): Close-up of the cookie & roll combo.',
+        'Show Code (3s): Text overlay "Use CRUMB15 · 15% off ₹350+".',
+      ],
     },
     adSpend: 350,
     reportedReach: 240,

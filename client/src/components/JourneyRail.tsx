@@ -10,10 +10,10 @@ export interface StageDefinition {
 }
 
 export const WORKFLOW_STAGES: StageDefinition[] = [
-  { id: 'profile', num: '01', label: 'Shop & Margins', subtitle: 'Catalog & unit costs' },
-  { id: 'strategy', num: '02', label: 'Strategy & Offers', subtitle: 'Cohorts & profit math' },
-  { id: 'launch', num: '03', label: 'Launch Studio', subtitle: 'Coupons & local copy' },
-  { id: 'ledger', num: '04', label: 'Ledger & Improve', subtitle: 'Redemptions & v2 loop' },
+  { id: 'profile', num: '01', label: 'Your Shop', subtitle: 'Products & prices' },
+  { id: 'strategy', num: '02', label: 'Offers & Buyers', subtitle: 'Who buys & safe deals' },
+  { id: 'launch', num: '03', label: 'Poster & Copy', subtitle: 'Flyer, QR & messages' },
+  { id: 'ledger', num: '04', label: 'Sales & Improve', subtitle: 'Track sales & v2' },
 ];
 
 interface JourneyRailProps {

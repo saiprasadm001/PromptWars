@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/types.js';
 import type { LaunchCampaignDraft } from '../App';
 import { ChannelPreviews } from '../components/ChannelPreviews';
+import { PosterStudio } from '../components/PosterStudio';
 import { apiFetch } from '../services/apiClient.js';
 import type { CreateCampaignDraft } from '../services/repository.js';
 
@@ -53,7 +54,7 @@ export function LaunchStage({
     goal: `Lift orders during ${business.slowHours}`,
     targetSegment: {
       id: 'seg-default-local',
-      name: `${business.location.split(',')[0]} Neighborhood Regulars`,
+      name: `${business.location.split(',')[0]} Local Regulars`,
       description: `Nearby customers visiting ${business.name}.`,
       buyingTrigger: `Timely savings during ${business.slowHours}.`,
       bestChannel: 'WhatsApp',
@@ -69,7 +70,6 @@ export function LaunchStage({
   const [language, setLanguage] = useState<SupportedLanguage>(business.language);
   const [content, setContent] = useState<PromoContent | null>(null);
   const [contentSource, setContentSource] = useState<AISource>(initialDraft.aiSource);
-  const [cached, setCached] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [activating, setActivating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -124,11 +124,16 @@ export function LaunchStage({
           reelHook: res.reelHook,
           hashtags: res.hashtags,
           storefrontCopy: res.storefrontCopy,
+          posterEyebrow: res.posterEyebrow,
+          posterHeadline: res.posterHeadline,
+          posterSubline: res.posterSubline,
+          posterCta: res.posterCta,
+          followUpReminder: res.followUpReminder,
+          reelSteps: res.reelSteps,
         });
         setContentSource(res.aiSource);
-        setCached(res.cached);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to generate launch copy.');
+        setError(err instanceof Error ? err.message : 'Unable to generate poster and copy.');
       } finally {
         setGenerating(false);
       }
@@ -142,7 +147,6 @@ export function LaunchStage({
       setCouponCode(draft.offer.couponCode);
     }
     void generatePack(language, draft?.offer.couponCode ?? initialDraft.offer.couponCode);
-    // Re-generate cleanly whenever a new draft arrives from Stage 2 or Stage 4 v2 loop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
 
@@ -170,7 +174,7 @@ export function LaunchStage({
         aiSource: contentSource,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to activate campaign.');
+      setError(err instanceof Error ? err.message : 'Unable to save campaign.');
     } finally {
       setActivating(false);
     }
@@ -185,7 +189,7 @@ export function LaunchStage({
               className="text-xs font-semibold uppercase tracking-wider"
               style={{ color: 'var(--mm-highlight)' }}
             >
-              Stage 03 · Channel Launch Studio
+              Step 3 of 4 · Poster &amp; Messages
             </p>
             {initialDraft.version > 1 && (
               <span
@@ -197,41 +201,31 @@ export function LaunchStage({
             )}
           </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold">
-            Trackable Coupon &amp; Multilingual Promo Pack
+            Your Poster, QR Code &amp; Ready Messages
           </h1>
           <p className="text-sm mt-1" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Switch languages, verify your coupon code in every message, and activate to start logging counter redemptions.
+            Download your ready-to-post poster, send the message on WhatsApp, and click &ldquo;Save &amp; Track Sales&rdquo; when you launch.
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className="px-2.5 py-1 rounded-full text-xs font-semibold"
-            style={
-              contentSource === 'gemini'
-                ? { backgroundColor: 'var(--mm-healthy-bg)', color: 'var(--mm-healthy-ink)' }
-                : { backgroundColor: 'var(--mm-demo-bg)', color: 'var(--mm-demo-ink)' }
-            }
-          >
-            {contentSource === 'gemini' ? 'Gemini AI Copy' : 'Fallback Mode Copy'}
-          </span>
-          {cached && (
-            <span
-              className="px-2.5 py-1 rounded-full text-xs font-medium"
-              style={{ backgroundColor: 'var(--mm-panel)', color: 'var(--mm-ink-secondary)' }}
-            >
-              Cached
-            </span>
-          )}
-        </div>
+        <span
+          className="px-2.5 py-1 rounded-full text-xs font-semibold self-start lg:self-auto"
+          style={
+            contentSource === 'gemini'
+              ? { backgroundColor: 'var(--mm-healthy-bg)', color: 'var(--mm-healthy-ink)' }
+              : { backgroundColor: 'var(--mm-demo-bg)', color: 'var(--mm-demo-ink)' }
+          }
+        >
+          {contentSource === 'gemini' ? 'Gemini AI Copy' : 'Rule-Based Copy'}
+        </span>
       </div>
 
-      {/* Controls Bar */}
-      <section className="ledger-card p-5 space-y-4" aria-label="Campaign launch configuration">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-end">
+      {/* Compact Top Bar */}
+      <section className="ledger-card p-4 sm:p-5 space-y-3" aria-label="Campaign controls">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
           <div className="md:col-span-5">
             <label htmlFor="launch-title" className="block text-xs font-semibold mb-1">
-              Campaign Title
+              Promotion Name
             </label>
             <input
               id="launch-title"
@@ -289,7 +283,7 @@ export function LaunchStage({
               className="btn-secondary flex-1 py-2.5 px-3 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{generating ? 'Writing…' : 'Regenerate'}</span>
+              <span>{generating ? 'Writing…' : 'Rewrite'}</span>
             </button>
 
             <button
@@ -299,7 +293,7 @@ export function LaunchStage({
               className="btn-primary flex-1 py-2.5 px-3 text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Rocket className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{activating ? 'Saving…' : 'Activate'}</span>
+              <span>{activating ? 'Saving…' : 'Save & Track'}</span>
             </button>
           </div>
         </div>
@@ -315,25 +309,37 @@ export function LaunchStage({
         )}
       </section>
 
+      {/* Clean 2-Column Stage 3 Layout: Left = Visual Poster, Right = Ready-to-Send Text */}
       {content ? (
-        <ChannelPreviews
-          businessName={business.name}
-          location={business.location}
-          currency={business.currency}
-          offer={activeOffer}
-          content={content}
-          onContentChange={setContent}
-        />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7">
+            <PosterStudio
+              businessName={business.name}
+              location={business.location}
+              currency={business.currency}
+              offer={activeOffer}
+              content={content}
+            />
+          </div>
+
+          <div className="lg:col-span-5">
+            <ChannelPreviews
+              offer={activeOffer}
+              content={content}
+              onContentChange={setContent}
+            />
+          </div>
+        </div>
       ) : (
         <div className="ledger-card p-6 text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
-          Generating localized promotional copy…
+          Creating your poster and messages…
         </div>
       )}
 
       {existingCampaigns.length > 0 && (
-        <section className="ledger-card p-5 space-y-3" aria-labelledby="saved-campaigns-heading">
+        <section className="ledger-card p-4 sm:p-5 space-y-3" aria-labelledby="saved-campaigns-heading">
           <h2 id="saved-campaigns-heading" className="font-display text-base font-semibold">
-            Active &amp; Saved Campaigns ({existingCampaigns.length})
+            Your Saved Promotions ({existingCampaigns.length})
           </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {existingCampaigns.map((camp) => (
@@ -359,7 +365,7 @@ export function LaunchStage({
                   className="btn-secondary px-2.5 py-1 text-xs inline-flex items-center gap-1 shrink-0 cursor-pointer"
                 >
                   <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-                  <span>Open Ledger</span>
+                  <span>Track Sales</span>
                 </button>
               </div>
             ))}

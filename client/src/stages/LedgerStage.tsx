@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, PlusCircle, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowRight, CheckCircle2, ChevronDown, PlusCircle, Sparkles, TrendingUp } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   CURRENCY_META,
@@ -70,6 +70,7 @@ export function LedgerStage({
   const [logError, setLogError] = useState<string | null>(null);
   const [logSuccess, setLogSuccess] = useState<string | null>(null);
 
+  const [showSpendEditor, setShowSpendEditor] = useState(false);
   const [spendInput, setSpendInput] = useState<string>(
     activeCampaign ? String(activeCampaign.adSpend) : '0'
   );
@@ -87,9 +88,9 @@ export function LedgerStage({
   if (!activeCampaign) {
     return (
       <div className="ledger-card p-6 text-center space-y-2">
-        <h1 className="font-display text-xl font-semibold">No Active Campaigns Yet</h1>
+        <h1 className="font-display text-xl font-semibold">No Saved Promotions Yet</h1>
         <p className="text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
-          Activate a campaign in Stage 03 (Launch Studio) to begin tracking counter coupon redemptions.
+          Go to Step 3 (Poster &amp; Copy) and click &ldquo;Save &amp; Track&rdquo; to start recording coupon sales.
         </p>
       </div>
     );
@@ -106,7 +107,7 @@ export function LedgerStage({
 
     const parsedBill = Number(orderValue);
     if (!Number.isFinite(parsedBill) || parsedBill <= 0) {
-      setLogError('Enter a valid bill total greater than 0.');
+      setLogError('Please enter a bill total above 0.');
       return;
     }
 
@@ -120,10 +121,10 @@ export function LedgerStage({
       });
       setNote('');
       setLogSuccess(
-        `Logged ${activeCampaign.offer.couponCode} redemption (${formatMoney(parsedBill, business.currency)} via ${channel}).`
+        `Saved! ${activeCampaign.offer.couponCode} bill of ${formatMoney(parsedBill, business.currency)} (${channel}).`
       );
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : 'Unable to log redemption.');
+      setLogError(err instanceof Error ? err.message : 'Unable to save sale.');
     } finally {
       setLogging(false);
     }
@@ -183,7 +184,7 @@ export function LedgerStage({
       };
       await onUpdateCampaign(activeCampaign.id, { latestOptimization: report });
     } catch (err) {
-      setOptimizeError(err instanceof Error ? err.message : 'Unable to optimize campaign.');
+      setOptimizeError(err instanceof Error ? err.message : 'Unable to review promotion.');
     } finally {
       setOptimizing(false);
     }
@@ -223,23 +224,23 @@ export function LedgerStage({
             className="text-xs font-semibold uppercase tracking-wider mb-1"
             style={{ color: 'var(--mm-highlight)' }}
           >
-            Stage 04 · Counter Redemption Ledger &amp; v2 Loop
+            Step 4 of 4 · Track Sales &amp; Improve
           </p>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold">
-            Real Profit Attribution &amp; AI Optimization
+            Your Sales Results &amp; Next-Round Tips
           </h1>
           <p className="text-sm mt-1" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Log actual coupon redemptions in two taps, see real profit contribution, and launch data-backed v2 campaigns.
+            Whenever a customer uses your coupon code, log the bill below to see your actual profit and get ideas for next time.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <label htmlFor="ledger-campaign-select" className="text-xs font-semibold">
-            Campaign:
+            Promotion:
           </label>
           <select
             id="ledger-campaign-select"
-            className="input-ledger w-auto min-w-[240px] text-sm"
+            className="input-ledger w-auto min-w-[230px] text-sm"
             value={activeCampaign.id}
             onChange={(e) => onSelectCampaign(e.target.value)}
           >
@@ -254,28 +255,26 @@ export function LedgerStage({
 
       {/* Main 2-Column Ledger Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: 2-Tap Counter Redemption Logger + Promo Spend */}
+        {/* Left: 2-Tap Counter Sale Logger */}
         <div className="lg:col-span-5 space-y-4">
           <section className="ledger-panel p-5 space-y-4" aria-labelledby="counter-logger-heading">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 id="counter-logger-heading" className="font-display text-lg font-semibold">
-                  Log Counter Redemption
-                </h2>
-                <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-                  Active code:{' '}
-                  <span className="font-mono-tabular font-semibold" style={{ color: 'var(--mm-highlight)' }}>
-                    {activeCampaign.offer.couponCode}
-                  </span>{' '}
-                  ({activeCampaign.offer.headline})
-                </p>
-              </div>
+            <div>
+              <h2 id="counter-logger-heading" className="font-display text-lg font-semibold">
+                Record a Coupon Sale
+              </h2>
+              <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
+                Code:{' '}
+                <span className="font-mono-tabular font-semibold" style={{ color: 'var(--mm-highlight)' }}>
+                  {activeCampaign.offer.couponCode}
+                </span>{' '}
+                — {activeCampaign.offer.headline}
+              </p>
             </div>
 
             <form onSubmit={handleSubmitRedemption} className="space-y-3.5">
               <div>
                 <label htmlFor="red-order-value" className="block text-xs font-semibold mb-1">
-                  Customer Bill Total ({symbol})
+                  Total Bill Amount ({symbol})
                 </label>
                 <input
                   id="red-order-value"
@@ -289,14 +288,14 @@ export function LedgerStage({
                 />
                 {activeCampaign.offer.minOrderValue > 0 && Number(orderValue) < activeCampaign.offer.minOrderValue && (
                   <p className="text-[11px] mt-1" style={{ color: 'var(--mm-thin-ink)' }}>
-                    Note: Below minimum order ({formatMoney(activeCampaign.offer.minOrderValue, business.currency)}); ₹0 discount will apply.
+                    Below minimum bill ({formatMoney(activeCampaign.offer.minOrderValue, business.currency)}); {symbol}0 discount applies.
                   </p>
                 )}
               </div>
 
               <div>
-                <span className="block text-xs font-semibold mb-1.5">Order Channel</span>
-                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Select redemption channel">
+                <span className="block text-xs font-semibold mb-1.5">How They Ordered</span>
+                <div className="grid grid-cols-2 gap-2" role="group" aria-label="Select order channel">
                   {CHANNELS.map((ch) => {
                     const selected = channel === ch;
                     return (
@@ -329,7 +328,7 @@ export function LedgerStage({
 
               <div>
                 <label htmlFor="red-note" className="block text-xs font-semibold mb-1">
-                  Quick Note (Optional)
+                  Short Note (Optional)
                 </label>
                 <input
                   id="red-note"
@@ -368,45 +367,62 @@ export function LedgerStage({
                 className="btn-primary w-full py-2.5 px-4 text-sm inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <PlusCircle className="w-4 h-4" aria-hidden="true" />
-                <span>{logging ? 'Recording…' : 'Record Coupon Redemption'}</span>
+                <span>{logging ? 'Saving…' : 'Add Sale to Ledger'}</span>
               </button>
             </form>
-          </section>
 
-          <section className="ledger-card p-4 space-y-3" aria-label="Promo spend and status">
-            <div className="flex items-end gap-2">
-              <div className="flex-1">
-                <label htmlFor="camp-spend-input" className="block text-xs font-semibold mb-1">
-                  Owner Promo / Print Spend ({symbol})
-                </label>
-                <input
-                  id="camp-spend-input"
-                  type="number"
-                  min={0}
-                  step={50}
-                  className="input-ledger font-mono-tabular text-sm"
-                  value={spendInput}
-                  onChange={(e) => setSpendInput(e.target.value)}
-                />
-              </div>
+            {/* Collapsed Optional Ad/Print Spend */}
+            <div className="pt-2 border-t" style={{ borderColor: 'var(--mm-border)' }}>
               <button
                 type="button"
-                onClick={handleSaveSpend}
-                disabled={savingSpend}
-                className="btn-secondary px-3 py-2 text-xs cursor-pointer shrink-0"
+                onClick={() => setShowSpendEditor((v) => !v)}
+                aria-expanded={showSpendEditor}
+                className="w-full flex items-center justify-between text-xs font-semibold py-1 cursor-pointer"
+                style={{ color: 'var(--mm-ink-secondary)' }}
               >
-                {savingSpend ? 'Saving…' : 'Update Spend'}
+                <span>Optional: Update Ad / Print Flyer Spend ({formatMoney(activeCampaign.adSpend, business.currency)})</span>
+                <ChevronDown
+                  className={`w-4 h-4 transition-transform ${showSpendEditor ? 'rotate-180' : ''}`}
+                  aria-hidden="true"
+                />
               </button>
+
+              {showSpendEditor && (
+                <div className="flex items-end gap-2 pt-3">
+                  <div className="flex-1">
+                    <label htmlFor="camp-spend-input" className="block text-xs font-semibold mb-1">
+                      Ad / Print Spend ({symbol})
+                    </label>
+                    <input
+                      id="camp-spend-input"
+                      type="number"
+                      min={0}
+                      step={50}
+                      className="input-ledger font-mono-tabular text-sm"
+                      value={spendInput}
+                      onChange={(e) => setSpendInput(e.target.value)}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveSpend}
+                    disabled={savingSpend}
+                    className="btn-secondary px-3 py-2 text-xs cursor-pointer shrink-0"
+                  >
+                    {savingSpend ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              )}
             </div>
           </section>
         </div>
 
-        {/* Right: Profit & Attribution Summary + Chart */}
+        {/* Right: Money Made & Actual Profit Summary + Chart */}
         <div className="lg:col-span-7 space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="ledger-card p-3.5">
               <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Redemptions
+                Coupons Used
               </div>
               <div className="font-mono-tabular text-xl font-semibold mt-0.5">
                 {summary.redemptionCount}
@@ -415,7 +431,7 @@ export function LedgerStage({
 
             <div className="ledger-card p-3.5">
               <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Gross Revenue
+                Money Made
               </div>
               <div className="font-mono-tabular text-xl font-semibold mt-0.5">
                 {formatMoney(summary.grossRevenue, business.currency)}
@@ -424,7 +440,7 @@ export function LedgerStage({
 
             <div className="ledger-card p-3.5">
               <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Discount Cost
+                Discounts Given
               </div>
               <div className="font-mono-tabular text-xl font-semibold mt-0.5" style={{ color: 'var(--mm-highlight)' }}>
                 {formatMoney(summary.totalDiscountCost, business.currency)}
@@ -433,7 +449,7 @@ export function LedgerStage({
 
             <div className="ledger-card p-3.5">
               <div className="text-[11px]" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Net Profit (After Spend)
+                Actual Profit
               </div>
               <div
                 className="font-mono-tabular text-xl font-semibold mt-0.5"
@@ -451,24 +467,24 @@ export function LedgerStage({
 
           <div className="ledger-card p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
-              <span style={{ color: 'var(--mm-ink-secondary)' }}>Avg Basket: </span>
+              <span style={{ color: 'var(--mm-ink-secondary)' }}>Average Bill: </span>
               <span className="font-mono-tabular font-semibold">
                 {formatMoney(summary.averageOrderValue, business.currency)}
               </span>
             </div>
             <div>
-              <span style={{ color: 'var(--mm-ink-secondary)' }}>Promo ROI (Net Profit / Promo Cost): </span>
+              <span style={{ color: 'var(--mm-ink-secondary)' }}>Return on Promo Cost: </span>
               <span className="font-mono-tabular font-semibold">
-                {summary.roiPct === null ? 'N/A (awaiting redemptions)' : `${summary.roiPct.toFixed(1)}%`}
+                {summary.roiPct === null ? 'Waiting for first sale' : `${summary.roiPct.toFixed(0)}%`}
               </span>
             </div>
           </div>
 
           {summary.redemptionCount === 0 ? (
             <div className="ledger-card p-6 text-center space-y-1.5">
-              <div className="font-semibold text-sm">No Redemptions Recorded Yet</div>
+              <div className="font-semibold text-sm">No Sales Logged Yet</div>
               <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-                MarketMate never invents clicks or impressions. Use the Counter Redemption Logger on the left whenever a customer redeems{' '}
+                We never make up fake numbers. Add your first customer bill on the left whenever someone uses{' '}
                 <span className="font-mono-tabular font-semibold">{activeCampaign.offer.couponCode}</span>.
               </p>
             </div>
@@ -489,11 +505,11 @@ export function LedgerStage({
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4" style={{ color: 'var(--mm-accent)' }} aria-hidden="true" />
               <h2 id="optimizer-heading" className="font-display text-lg sm:text-xl font-semibold">
-                AI Campaign Diagnosis &amp; v2 Optimizer
+                How to Improve Your Next Offer
               </h2>
             </div>
             <p className="text-xs sm:text-sm mt-0.5" style={{ color: 'var(--mm-ink-secondary)' }}>
-              Evaluates your actual logged redemptions and prepares a tuned v{activeCampaign.version + 1} offer.
+              Reviews your real logged sales and prepares a stronger v{activeCampaign.version + 1} deal in one click.
             </p>
           </div>
 
@@ -504,7 +520,7 @@ export function LedgerStage({
             className="btn-primary px-4 py-2.5 text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
           >
             <Sparkles className="w-4 h-4" aria-hidden="true" />
-            <span>{optimizing ? 'Analyzing Ledger…' : optimization ? 'Re-Analyze Results' : 'Analyze & Improve Campaign'}</span>
+            <span>{optimizing ? 'Reviewing Sales…' : optimization ? 'Refresh Advice' : 'See What Worked & Improve'}</span>
           </button>
         </div>
 
@@ -530,7 +546,7 @@ export function LedgerStage({
                     : { backgroundColor: 'var(--mm-demo-bg)', color: 'var(--mm-demo-ink)' }
                 }
               >
-                {optimization.aiSource === 'gemini' ? 'Gemini AI Diagnosis' : 'Fallback Diagnosis'}
+                {optimization.aiSource === 'gemini' ? 'Gemini AI Review' : 'Smart Rule Review'}
               </span>
             </div>
 
@@ -551,7 +567,7 @@ export function LedgerStage({
 
               <div className="p-4 rounded-xl" style={{ backgroundColor: 'var(--mm-thin-bg)' }}>
                 <h3 className="text-xs font-semibold uppercase tracking-wider mb-2" style={{ color: 'var(--mm-thin-ink)' }}>
-                  Bottlenecks Found
+                  What Held Back Profit
                 </h3>
                 <ul className="space-y-1.5 text-xs list-disc pl-4" style={{ color: 'var(--mm-ink)' }}>
                   {optimization.bottlenecks.map((item, i) => (
@@ -561,36 +577,31 @@ export function LedgerStage({
               </div>
             </div>
 
-            <div className="space-y-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--mm-ink-secondary)' }}>
-                Prioritized Improvements
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {optimization.improvements.map((imp, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-xl border space-y-1"
-                    style={{ backgroundColor: 'var(--mm-canvas)', borderColor: 'var(--mm-border)' }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold">{imp.title}</span>
-                      <span
-                        className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
-                        style={
-                          imp.priority === 'High'
-                            ? { backgroundColor: 'var(--mm-danger-bg)', color: 'var(--mm-danger-ink)' }
-                            : { backgroundColor: 'var(--mm-panel)', color: 'var(--mm-ink-secondary)' }
-                        }
-                      >
-                        {imp.priority}
-                      </span>
-                    </div>
-                    <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-                      {imp.rationale}
-                    </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {optimization.improvements.map((imp, idx) => (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-xl border space-y-1"
+                  style={{ backgroundColor: 'var(--mm-canvas)', borderColor: 'var(--mm-border)' }}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold">{imp.title}</span>
+                    <span
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0"
+                      style={
+                        imp.priority === 'High'
+                          ? { backgroundColor: 'var(--mm-danger-bg)', color: 'var(--mm-danger-ink)' }
+                          : { backgroundColor: 'var(--mm-panel)', color: 'var(--mm-ink-secondary)' }
+                      }
+                    >
+                      {imp.priority}
+                    </span>
                   </div>
-                ))}
-              </div>
+                  <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
+                    {imp.rationale}
+                  </p>
+                </div>
+              ))}
             </div>
 
             <div
@@ -599,7 +610,7 @@ export function LedgerStage({
             >
               <div className="space-y-1">
                 <div className="text-xs font-semibold uppercase tracking-wider" style={{ color: 'var(--mm-accent)' }}>
-                  Recommended v{activeCampaign.version + 1} Offer
+                  Suggested v{activeCampaign.version + 1} Offer
                 </div>
                 <div className="text-sm font-semibold">
                   {optimization.suggestedNextOffer.headline}{' '}
@@ -622,11 +633,11 @@ export function LedgerStage({
         )}
       </section>
 
-      {/* Redemption History Table */}
+      {/* Sales History Table */}
       {campaignRedemptions.length > 0 && (
         <section className="ledger-card p-5 space-y-3" aria-labelledby="redemption-log-heading">
           <h2 id="redemption-log-heading" className="font-display text-base font-semibold">
-            Recorded Redemptions ({campaignRedemptions.length})
+            Logged Coupon Sales ({campaignRedemptions.length})
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left">
@@ -636,7 +647,7 @@ export function LedgerStage({
                   <th scope="col" className="pb-2 font-semibold">Channel</th>
                   <th scope="col" className="pb-2 font-semibold text-right">Bill</th>
                   <th scope="col" className="pb-2 font-semibold text-right">Discount</th>
-                  <th scope="col" className="pb-2 font-semibold text-right">Net Profit</th>
+                  <th scope="col" className="pb-2 font-semibold text-right">Profit</th>
                   <th scope="col" className="pb-2 pl-4 font-semibold">Note</th>
                 </tr>
               </thead>

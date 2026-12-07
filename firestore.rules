@@ -36,7 +36,8 @@ rules_version = '2';
 //   - targetSegment: map (CustomerSegment: id, name, description, buyingTrigger, bestChannel, peakTime)
 //   - offer: map (OfferAudit: OfferConfig fields + unitMarginAfterDiscountPct, unitProfitAfterDiscount,
 //                 discountAmountOnTarget, qualifyingBasketValue, breakevenOrders, safetyStatus)
-//   - promoContent: map (PromoContent: whatsappMessage, instagramCaption, reelHook, hashtags [1..15], storefrontCopy)
+//   - promoContent: map (PromoContent: whatsappMessage, instagramCaption, reelHook, hashtags [1..15], storefrontCopy,
+//                 posterEyebrow, posterHeadline, posterSubline, posterCta, followUpReminder, reelSteps [1..4])
 //   - adSpend: number (required, >= 0, <= 1000000)
 //   - reportedReach: int (>= 0, <= 10000000) or null
 //   - aiSource: string enum ('gemini', 'fallback')
@@ -263,15 +264,33 @@ service cloud.firestore {
         (tags.size() <= 14 || isBoundedString(tags[14], 2, 50));
     }
 
+    function isValidReelStepsList(steps) {
+      return steps is list &&
+        steps.size() >= 1 &&
+        steps.size() <= 4 &&
+        (steps.size() <= 0 || isBoundedString(steps[0], 3, 140)) &&
+        (steps.size() <= 1 || isBoundedString(steps[1], 3, 140)) &&
+        (steps.size() <= 2 || isBoundedString(steps[2], 3, 140)) &&
+        (steps.size() <= 3 || isBoundedString(steps[3], 3, 140));
+    }
+
     function isValidPromoContent(content) {
       return hasExactFields(content, [
-          'whatsappMessage', 'instagramCaption', 'reelHook', 'hashtags', 'storefrontCopy'
+          'whatsappMessage', 'instagramCaption', 'reelHook', 'hashtags',
+          'storefrontCopy', 'posterEyebrow', 'posterHeadline',
+          'posterSubline', 'posterCta', 'followUpReminder', 'reelSteps'
         ]) &&
         isBoundedString(content.whatsappMessage, 10, 1500) &&
         isBoundedString(content.instagramCaption, 10, 2200) &&
         isBoundedString(content.reelHook, 5, 300) &&
         isValidHashtagList(content.hashtags) &&
-        isBoundedString(content.storefrontCopy, 10, 1000);
+        isBoundedString(content.storefrontCopy, 10, 1000) &&
+        isBoundedString(content.posterEyebrow, 2, 60) &&
+        isBoundedString(content.posterHeadline, 2, 70) &&
+        isBoundedString(content.posterSubline, 4, 100) &&
+        isBoundedString(content.posterCta, 3, 80) &&
+        isBoundedString(content.followUpReminder, 8, 500) &&
+        isValidReelStepsList(content.reelSteps);
     }
 
     function isValidBulletList(items) {

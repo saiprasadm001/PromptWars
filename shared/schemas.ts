@@ -75,12 +75,36 @@ export const OfferAuditSchema = OfferConfigSchema.and(
   })
 );
 
+export const ContentAIOutputSchema = z.object({
+  whatsappMessage: z.string().trim().min(10).max(1500),
+  instagramCaption: z.string().trim().min(10).max(2200),
+  reelHook: z.string().trim().min(5).max(300),
+  hashtags: z.array(z.string().trim().min(2).max(50)).min(1).max(15),
+  storefrontCopy: z.string().trim().min(10).max(1000),
+  posterEyebrow: z.string().trim().min(2).max(60),
+  posterHeadline: z.string().trim().min(2).max(70),
+  posterSubline: z.string().trim().min(4).max(100),
+  posterCta: z.string().trim().min(3).max(80),
+  followUpReminder: z.string().trim().min(8).max(500),
+  reelSteps: z.array(z.string().trim().min(3).max(140)).min(1).max(4),
+});
+
 export const PromoContentSchema = z.object({
   whatsappMessage: z.string().trim().min(10).max(1500),
   instagramCaption: z.string().trim().min(10).max(2200),
   reelHook: z.string().trim().min(5).max(300),
   hashtags: z.array(z.string().trim().min(2).max(50)).min(1).max(15),
   storefrontCopy: z.string().trim().min(10).max(1000),
+  posterEyebrow: z.string().trim().min(2).max(60).default('NEIGHBORHOOD SPECIAL'),
+  posterHeadline: z.string().trim().min(2).max(70).default('Fresh Local Offer'),
+  posterSubline: z.string().trim().min(4).max(100).default('Limited time savings at the counter'),
+  posterCta: z.string().trim().min(3).max(80).default('Show code at counter'),
+  followUpReminder: z.string().trim().min(8).max(500).default('Last day to claim your neighborhood offer!'),
+  reelSteps: z.array(z.string().trim().min(3).max(140)).min(1).max(4).default([
+    'Hook: Show your signature item fresh off the counter.',
+    'Offer: Share the deal clearly in one sentence.',
+    'Action: End with your coupon code on screen.',
+  ]),
 });
 
 export const OptimizationSuggestionSchema = z.object({
@@ -159,8 +183,6 @@ export const ContentRequestSchema = z.object({
   offer: OfferConfigSchema,
   language: SupportedLanguageSchema.optional(),
 });
-
-export const ContentAIOutputSchema = PromoContentSchema;
 
 export const OptimizeRequestSchema = z.object({
   business: BusinessProfileInputSchema,

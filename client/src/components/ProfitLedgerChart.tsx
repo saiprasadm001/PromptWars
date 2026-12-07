@@ -10,27 +10,27 @@ interface ProfitLedgerChartProps {
 export function ProfitLedgerChart({ summary, adSpend, currency }: ProfitLedgerChartProps) {
   const rows = [
     {
-      label: 'Gross Revenue',
+      label: 'Money Made',
       amount: summary.grossRevenue,
       color: '#1B4D3E',
     },
     {
-      label: 'Est. Unit Cost',
+      label: 'Item Costs',
       amount: summary.totalEstimatedUnitCost,
       color: '#78716C',
     },
     {
-      label: 'Discount Cost',
+      label: 'Discounts Given',
       amount: summary.totalDiscountCost,
       color: '#B8502A',
     },
     {
-      label: 'Promo Spend',
+      label: 'Ad / Print Spend',
       amount: adSpend,
       color: '#9A5B13',
     },
     {
-      label: 'Net Profit',
+      label: 'Actual Profit',
       amount: summary.netProfitAfterSpend,
       color: summary.netProfitAfterSpend >= 0 ? '#1E6B4B' : '#A62C2B',
     },
@@ -39,22 +39,20 @@ export function ProfitLedgerChart({ summary, adSpend, currency }: ProfitLedgerCh
   const maxAbs = Math.max(1, ...rows.map((r) => Math.abs(r.amount)));
   const svgWidth = 560;
   const rowHeight = 38;
-  const labelWidth = 128;
+  const labelWidth = 132;
   const valueWidth = 104;
   const barAreaWidth = svgWidth - labelWidth - valueWidth - 16;
   const svgHeight = rows.length * rowHeight + 12;
 
   return (
     <div className="ledger-card p-5 space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h3 className="font-display text-base font-semibold">
-            Revenue vs. Cost &amp; Net Profit Breakdown
-          </h3>
-          <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Computed strictly from logged coupon redemptions and catalog unit costs.
-          </p>
-        </div>
+      <div>
+        <h3 className="font-display text-base font-semibold">
+          Where the Money Went
+        </h3>
+        <p className="text-xs" style={{ color: 'var(--mm-ink-secondary)' }}>
+          Calculated directly from the coupon sales you logged and your item costs.
+        </p>
       </div>
 
       <div className="w-full overflow-x-auto">
@@ -62,11 +60,11 @@ export function ProfitLedgerChart({ summary, adSpend, currency }: ProfitLedgerCh
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           className="w-full h-auto min-w-[340px]"
           role="img"
-          aria-label={`Financial ledger breakdown: Gross Revenue ${formatMoney(summary.grossRevenue, currency)}, Discount Cost ${formatMoney(summary.totalDiscountCost, currency)}, Net Profit ${formatMoney(summary.netProfitAfterSpend, currency)}`}
+          aria-label={`Money breakdown: Money Made ${formatMoney(summary.grossRevenue, currency)}, Discounts Given ${formatMoney(summary.totalDiscountCost, currency)}, Actual Profit ${formatMoney(summary.netProfitAfterSpend, currency)}`}
         >
-          <title>Campaign Revenue, Cost, and Net Profit Chart</title>
+          <title>Money Made vs Costs and Actual Profit</title>
           <desc>
-            Horizontal bar breakdown showing gross revenue, estimated unit cost, discount cost, promo spend, and resulting net profit.
+            Horizontal bar breakdown showing money made, item costs, discounts given, ad spend, and actual profit.
           </desc>
           {rows.map((row, idx) => {
             const y = idx * rowHeight + 8;
@@ -116,15 +114,14 @@ export function ProfitLedgerChart({ summary, adSpend, currency }: ProfitLedgerCh
         </svg>
       </div>
 
-      {/* Screen-reader & tabular summary parity */}
       <div className="overflow-x-auto border-t pt-3" style={{ borderColor: 'var(--mm-border)' }}>
         <table className="w-full text-xs text-left">
-          <caption className="sr-only">Campaign financial totals</caption>
+          <caption className="sr-only">Sales by channel</caption>
           <thead>
             <tr style={{ color: 'var(--mm-ink-secondary)' }}>
-              <th scope="col" className="pb-1.5 font-semibold">Channel</th>
+              <th scope="col" className="pb-1.5 font-semibold">Where Customers Came From</th>
               <th scope="col" className="pb-1.5 font-semibold text-right">Orders</th>
-              <th scope="col" className="pb-1.5 font-semibold text-right">Gross Revenue</th>
+              <th scope="col" className="pb-1.5 font-semibold text-right">Money Made</th>
             </tr>
           </thead>
           <tbody className="divide-y" style={{ borderColor: 'var(--mm-border)' }}>
