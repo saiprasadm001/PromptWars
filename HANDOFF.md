@@ -1,29 +1,33 @@
 # MarketMate AI — Execution Handoff (`HANDOFF.md`)
 
 **Branch:** `main`  
-**Current Phase:** Phase 4 Complete → Starting Phase 5 (Local End-to-End Verification & GitHub Hygiene)
+**Current Phase:** Phase 5 Complete — Locally Verified End-to-End
 
 ## Completed Work
-- **Phase 1 Verified:** Monorepo, `shared/` core, local atomic JSON store, `/api/health`, `/api/workspace/*`, Warm Merchant Ledger shell, and `ProfileStage.tsx`.
-- **Phase 2 Verified:** `geminiClient.ts`, `fallbackEngine.ts`, `/api/ai/strategy`, `StrategyStage.tsx`, and `ProfitSimulator.tsx`.
-- **Phase 3 Verified:** `ChannelPreviews.tsx` and `LaunchStage.tsx` wired to `/api/ai/content` with regional language switching, coupon ticket, `wa.me` share link, and campaign persistence.
-- **Phase 4 Verified:**
-  - `client/src/components/ProfitLedgerChart.tsx` (accessible custom SVG breakdown + tabular channel parity).
-  - `client/src/stages/LedgerStage.tsx` (2-tap Counter Redemption Logger, Promo Spend editor, truthful Profit & Attribution Ledger, AI Optimizer via `POST /api/ai/optimize`, 1-click **Launch Improved v2 Campaign** loop).
-  - `client/src/services/firebase.ts` (optional Google Sign-In & Cloud Firestore `LIVE DATA` mode when `VITE_FIREBASE_*` keys are supplied) and `firestore.rules` (authored via `firestore-rules-author`, owner-isolated with strict schema/type/enum/bounds validation).
-  - `server/src/middleware/security.ts` (`helmet`, CORS allowlist, `100kb` JSON cap, `/api/ai/*` rate limiting) and `server/src/middleware/errorHandler.ts` (sanitized error JSON).
-  - Automated test suite (`tests/profitEngine.test.ts`, `tests/schemas.test.ts`, `tests/api.test.ts`) passing 16/16 tests via `npm run test`.
+- **Phase 1 — Foundation, Local Persistence & Shop Margin Profile:**
+  - Unified monorepo (`client/`, `server/`, `shared/`, `tests/`) running via `npm run dev` and `npm run build && npm start`.
+  - Shared Zod schemas (`shared/schemas.ts`), types (`shared/types.ts`), and deterministic unit economics/ROI engine (`shared/profitEngine.ts`).
+  - Atomic JSON persistence (`server/data/local-store.json`, gitignored) seeded with *Filter & Crumb Bakehouse, Bengaluru* (`DEMO DATA`).
+  - Warm Merchant Ledger UI (`AppShell.tsx`, `JourneyRail.tsx`, `ProfileStage.tsx`, `theme.css`) with live product margin math.
+- **Phase 2 — Marketing Intelligence & Profit-Guard Engine:**
+  - Server-only `@google/genai` client (`server/src/services/geminiClient.ts`) reading `GEMINI_API_KEY` and `GEMINI_MODEL` strictly from env, with 10-minute TTL caching, 1x transient backoff retry, and deterministic fallback (`server/src/services/fallbackEngine.ts`) tagged `aiSource: "fallback"`.
+  - `POST /api/ai/strategy`, `StrategyStage.tsx` (customer groups + product-linked campaigns), and interactive `ProfitSimulator.tsx` (`Healthy`, `Thin`, `Unprofitable` alerts).
+- **Phase 3 — Campaign Operations & Channel Launch Studio:**
+  - `POST /api/ai/content`, `ChannelPreviews.tsx`, and `LaunchStage.tsx` (Visual Coupon Ticket, editable WhatsApp/Instagram/Storefront copy, 1-click Copy, `https://wa.me/?text=...` link, 5-language switcher, persistent Activate Campaign).
+- **Phase 4 — Redemption Analytics, AI Optimization, Firebase Live Mode, Quality & Security:**
+  - `POST /api/ai/optimize`, `LedgerStage.tsx` (2-tap Counter Redemption Logger, inline Promo Spend editor, truthful Profit & Attribution Ledger, 1-click **Launch Improved v2 Campaign**), and accessible custom SVG `ProfitLedgerChart.tsx`.
+  - Optional Firebase Auth + Cloud Firestore Live Mode (`client/src/services/firebase.ts`, `LIVE DATA` badge) and owner-isolated `firestore.rules` (authored via `firestore-rules-author`).
+  - Express security middleware (`helmet`, CORS allowlist, `100kb` JSON cap, `/api/ai/*` rate limit, sanitized error handler).
+  - Automated Vitest + Supertest suite (`tests/profitEngine.test.ts`, `tests/schemas.test.ts`, `tests/api.test.ts`) passing 16/16 tests.
+- **Phase 5 — Local End-to-End Verification & Documentation:**
+  - Fixed production static serving path (`server/src/app.ts`) and unified store path (`server/src/services/localStore.ts`) so both `npm run dev` and `npm start` share `server/data/local-store.json` and serve the SPA on `:8080`.
+  - Completed `README.md` covering all 7 mandatory requirements, business model, AI Studio `GEMINI_MODEL` instructions, local run/test commands, and deferred Cloud Run deployment guide.
 
-## Pending Tasks
-- **Phase 5 (Step 5A):** Start unified local production server (`npm start` on `:8080`) and verify end-to-end flow across all 7 mandatory requirements (plus `npm run dev`), including live UI inspection if browser/probe is available, zero console/API errors, and restart persistence.
-- **Phase 5 (Step 5B):** Write thorough `README.md`, verify `git branch -a` shows ONLY `main`, verify repo size strictly `< 10 MB`, verify zero `.env` or `server/data/local-store.json` tracked, and commit final Phase 5 updates.
-- **Deferred (Optional Step 5C):** Google Cloud Run deployment is deferred until user verifies/provides `GEMINI_API_KEY` + AI Studio `GEMINI_MODEL`, GCP billing/permissions, and GitHub push credentials.
+## Pending Tasks / Optional Next Steps for Owner
+1. **Configure `.env` for Live Gemini AI:** Verify an active `GEMINI_MODEL` in Google AI Studio and set `GEMINI_API_KEY` + `GEMINI_MODEL` in `.env` (never commit `.env`), then test live `aiSource: "gemini"` generation.
+2. **Push Local `main` Commits to GitHub:** Resolve `403` push permission (`adityya18` vs `saiprasadm001/PromptWars.git`) and run `git push origin main`.
+3. **Optional Live Firebase Mode & Cloud Run Deployment:** Supply `VITE_FIREBASE_*` keys if testing `LIVE DATA` mode, deploy `firestore.rules`, and optionally deploy to Google Cloud Run after verifying GCP billing/permissions.
 
-## Known Bugs / Open Environment Notes
-- `git push origin main` returned `403` (`Permission to saiprasadm001/PromptWars.git denied to adityya18`); all Phase 1–4 commits are committed locally on `main` ready to push once repo permissions/credentials are updated.
-- `.env` is not configured in this workspace yet; AI endpoints operate in deterministic `fallback` mode until `.env` is populated with `GEMINI_API_KEY` and an AI Studio–verified `GEMINI_MODEL`.
-
-## Next Steps
-1. Run `npm run typecheck && npm run test && npm run build` and verify `npm start` locally on `http://localhost:8080` across all 4 stages.
-2. Author complete `README.md` covering product, 7 mandatory requirements, business model, AI Studio `GEMINI_MODEL` setup, local execution, testing, and deferred cloud deployment guide.
-3. Verify GitHub hygiene (only `main`, size `< 10 MB`, no secrets/runtime files) and commit Phase 5.
+## Known Bugs / Notes
+- `git push origin main` returned `403` (`Permission to saiprasadm001/PromptWars.git denied to adityya18`); all Phase 1–5 commits reside cleanly on local `main`.
+- `firebase` CLI is not installed in this environment, so `firestore.rules` syntax was verified by review rather than `firebase deploy --dry-run`.

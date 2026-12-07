@@ -19,9 +19,14 @@ export function createApp() {
   app.use('/api/workspace', workspaceRouter);
   app.use('/api/ai', aiRateLimiter, aiRouter);
 
-  // Serve built React frontend in production if client/dist exists
-  const clientDistDir = path.resolve(__dirname, '../../../client/dist');
-  if (fs.existsSync(clientDistDir)) {
+  // Serve built React frontend in production (supports both tsx dev and tsc compiled dist paths)
+  const clientDistDir = [
+    path.resolve(__dirname, '../../../../client/dist'),
+    path.resolve(__dirname, '../../../client/dist'),
+    path.resolve(process.cwd(), 'client/dist'),
+  ].find((dir) => fs.existsSync(path.join(dir, 'index.html')));
+
+  if (clientDistDir) {
     app.use(express.static(clientDistDir));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) {

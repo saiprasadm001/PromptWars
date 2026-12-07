@@ -1,6 +1,5 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { auditOffer, computeRedemptionProfit } from '../../../shared/profitEngine.js';
 import type {
   BusinessProfile,
@@ -10,8 +9,7 @@ import type {
 } from '../../../shared/types.js';
 import { createDemoSeed } from './demoSeed.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DEFAULT_STORE_PATH = path.resolve(__dirname, '../../data/local-store.json');
+const DEFAULT_STORE_PATH = path.resolve(process.cwd(), 'server/data/local-store.json');
 
 export function resolveStorePath(): string {
   return process.env.MARKETMATE_STORE_PATH
