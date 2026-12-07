@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { auditOffer, computeRedemptionProfit } from '../../../shared/profitEngine.js';
 import type {
@@ -10,7 +11,10 @@ import type {
 } from '../../../shared/types.js';
 import { createDemoSeed } from './demoSeed.js';
 
-const DEFAULT_STORE_PATH = path.resolve(process.cwd(), 'server/data/local-store.json');
+const DEFAULT_STORE_PATH =
+  process.env.VERCEL === '1'
+    ? path.join(os.tmpdir(), 'marketmate-local-store.json')
+    : path.resolve(process.cwd(), 'server/data/local-store.json');
 
 export function resolveStorePath(): string {
   return process.env.MARKETMATE_STORE_PATH

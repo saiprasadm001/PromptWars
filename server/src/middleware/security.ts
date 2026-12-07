@@ -11,11 +11,21 @@ export function applySecurityMiddleware(app: Express): void {
     })
   );
 
-  const allowedOrigin = process.env.ALLOWED_ORIGIN || 'http://localhost:5173';
+  const allowedOrigins = new Set<string>([
+    process.env.ALLOWED_ORIGIN || 'http://localhost:5173',
+    'http://localhost:8080',
+  ]);
+  if (process.env.VERCEL_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_URL}`);
+  }
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
+    allowedOrigins.add(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  }
+
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || origin === allowedOrigin || origin === 'http://localhost:8080') {
+        if (!origin || allowedOrigins.has(origin) || origin.endsWith('.vercel.app')) {
           callback(null, true);
           return;
         }
