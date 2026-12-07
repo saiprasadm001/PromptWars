@@ -8,7 +8,12 @@ import type {
 } from '../../shared/types.js';
 import { AppShell } from './components/AppShell';
 import { JourneyRail, type WorkflowStageId } from './components/JourneyRail';
-import { type BusinessProfileDraft, localDemoRepository } from './services/repository';
+import {
+  type BusinessProfileDraft,
+  type CreateCampaignDraft,
+  localDemoRepository,
+} from './services/repository';
+import { LaunchStage } from './stages/LaunchStage';
 import { ProfileStage } from './stages/ProfileStage';
 import { StrategyStage } from './stages/StrategyStage';
 
@@ -28,6 +33,7 @@ export function App() {
   const [activeStage, setActiveStage] = useState<WorkflowStageId>('profile');
   const [strategy, setStrategy] = useState<StrategyResponse | null>(null);
   const [launchDraft, setLaunchDraft] = useState<LaunchCampaignDraft | null>(null);
+  const [selectedCampaignId, setSelectedCampaignId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [resetting, setResetting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -38,6 +44,9 @@ export function App() {
     try {
       const snapshot = await localDemoRepository.loadWorkspace();
       setWorkspace(snapshot);
+      if (snapshot.campaigns[0]) {
+        setSelectedCampaignId((prev) => prev ?? snapshot.campaigns[0].id);
+      }
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : 'Failed to load workspace.');
     } finally {
@@ -54,6 +63,15 @@ export function App() {
     setWorkspace((prev) => (prev ? { ...prev, business: saved } : prev));
   };
 
+  const handleActivateCampaign = async (campaignDraft: CreateCampaignDraft) => {
+    const created = await localDemoRepository.createCampaign(campaignDraft);
+    setWorkspace((prev) =>
+      prev ? { ...prev, campaigns: [created, ...prev.campaigns] } : prev
+    );
+    setSelectedCampaignId(created.id);
+    setActiveStage('ledger');
+  };
+
   const handleResetDemo = async () => {
     setResetting(true);
     try {
@@ -61,6 +79,7 @@ export function App() {
       setWorkspace(fresh);
       setStrategy(null);
       setLaunchDraft(null);
+      setSelectedCampaignId(fresh.campaigns[0]?.id ?? null);
       setActiveStage('profile');
     } finally {
       setResetting(false);
@@ -134,15 +153,26 @@ export function App() {
         />
       )}
 
-      {(activeStage === 'launch' || activeStage === 'ledger') && (
+      {activeStage === 'launch' && (
+        <LaunchStage
+          business={workspace.business}
+          draft={launchDraft}
+          existingCampaigns={workspace.campaigns}
+          onActivateCampaign={handleActivateCampaign}
+          onSelectExistingForLedger={(id) => {
+            setSelectedCampaignId(id);
+            setActiveStage('ledger');
+          }}
+        />
+      )}
+
+      {activeStage === 'ledger' && (
         <div className="ledger-card p-6 space-y-2">
           <div className="font-display text-lg font-semibold">
-            {activeStage === 'launch' && launchDraft
-              ? `Ready for Launch Studio: ${launchDraft.title} (${launchDraft.offer.couponCode})`
-              : `Stage "${activeStage}" coming in next phase`}
+            Ledger &amp; Optimize (Selected Campaign: {selectedCampaignId ?? 'None'})
           </div>
           <p className="text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
-            Phase 3 wires the multilingual Launch Studio and Phase 4 wires the Redemption Ledger &amp; v2 Optimizer.
+            Phase 4 adds the 2-tap Counter Redemption Logger, SVG Profit Chart, and AI v2 Optimizer here.
           </p>
         </div>
       )}
