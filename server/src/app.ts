@@ -3,6 +3,8 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { rateLimit } from 'express-rate-limit';
+import { aiRouter } from './routes/ai.js';
 import { healthRouter } from './routes/health.js';
 import { workspaceRouter } from './routes/workspace.js';
 
@@ -27,8 +29,17 @@ export function createApp() {
 
   app.use(express.json({ limit: '100kb' }));
 
+  const aiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    message: { error: 'Too many AI generation requests. Please wait a few minutes and try again.' },
+  });
+
   app.use('/api/health', healthRouter);
   app.use('/api/workspace', workspaceRouter);
+  app.use('/api/ai', aiLimiter, aiRouter);
 
   // Serve built React frontend in production if client/dist exists
   const clientDistDir = path.resolve(__dirname, '../../../client/dist');

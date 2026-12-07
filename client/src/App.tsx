@@ -1,13 +1,33 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { WorkspaceSnapshot } from '../../shared/types.js';
-import { AppShell } from './components/AppShell.js';
-import { JourneyRail, type WorkflowStageId } from './components/JourneyRail.js';
-import { type BusinessProfileDraft, localDemoRepository } from './services/repository.js';
+import type {
+  AISource,
+  CustomerSegment,
+  OfferAudit,
+  StrategyResponse,
+  WorkspaceSnapshot,
+} from '../../shared/types.js';
+import { AppShell } from './components/AppShell';
+import { JourneyRail, type WorkflowStageId } from './components/JourneyRail';
+import { type BusinessProfileDraft, localDemoRepository } from './services/repository';
 import { ProfileStage } from './stages/ProfileStage';
+import { StrategyStage } from './stages/StrategyStage';
+
+export interface LaunchCampaignDraft {
+  version: number;
+  parentCampaignId: string | null;
+  title: string;
+  goal: string;
+  targetSegment: CustomerSegment;
+  offer: OfferAudit;
+  adSpend: number;
+  aiSource: AISource;
+}
 
 export function App() {
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [activeStage, setActiveStage] = useState<WorkflowStageId>('profile');
+  const [strategy, setStrategy] = useState<StrategyResponse | null>(null);
+  const [launchDraft, setLaunchDraft] = useState<LaunchCampaignDraft | null>(null);
   const [loading, setLoading] = useState(true);
   const [resetting, setResetting] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -39,6 +59,8 @@ export function App() {
     try {
       const fresh = await localDemoRepository.resetDemo();
       setWorkspace(fresh);
+      setStrategy(null);
+      setLaunchDraft(null);
       setActiveStage('profile');
     } finally {
       setResetting(false);
@@ -84,7 +106,7 @@ export function App() {
       <JourneyRail
         activeStage={activeStage}
         onSelectStage={setActiveStage}
-        hasStrategy={false}
+        hasStrategy={Boolean(strategy)}
         activeCampaignCount={workspace.campaigns.length}
       />
 
@@ -96,12 +118,36 @@ export function App() {
         />
       )}
 
-      {activeStage !== 'profile' && (
-        <div className="ledger-card p-6 text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
-          Stage &ldquo;{activeStage}&rdquo; will be activated in the next phase.
+      {activeStage === 'strategy' && (
+        <StrategyStage
+          business={workspace.business}
+          strategy={strategy}
+          onStrategyLoaded={setStrategy}
+          onLaunchCampaignDraft={(draft) => {
+            setLaunchDraft({
+              version: 1,
+              parentCampaignId: null,
+              ...draft,
+            });
+            setActiveStage('launch');
+          }}
+        />
+      )}
+
+      {(activeStage === 'launch' || activeStage === 'ledger') && (
+        <div className="ledger-card p-6 space-y-2">
+          <div className="font-display text-lg font-semibold">
+            {activeStage === 'launch' && launchDraft
+              ? `Ready for Launch Studio: ${launchDraft.title} (${launchDraft.offer.couponCode})`
+              : `Stage "${activeStage}" coming in next phase`}
+          </div>
+          <p className="text-sm" style={{ color: 'var(--mm-ink-secondary)' }}>
+            Phase 3 wires the multilingual Launch Studio and Phase 4 wires the Redemption Ledger &amp; v2 Optimizer.
+          </p>
         </div>
       )}
     </AppShell>
   );
 }
+
 export default App;
