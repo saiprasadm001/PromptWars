@@ -157,4 +157,30 @@ describe('Business Authentication & Tenant Isolation', () => {
       user: null,
     });
   });
+
+  it('blocks authenticated business accounts from resetting Demo Mode (HTTP 403) and enforces login rate limits (HTTP 429)', async () => {
+    const agent = request.agent(app);
+    const loginRes = await agent.post('/api/auth/login').send({
+      email: 'owner@sunrisechai.com',
+      password: 'strong-password-123',
+    });
+    expect(loginRes.status).toBe(200);
+
+    const forbiddenReset = await agent.post('/api/workspace/reset');
+    expect(forbiddenReset.status).toBe(403);
+
+    // Earlier auth.test.ts calls used 5 of the 10 allowed requests; exhaust remaining quota to verify HTTP 429
+    let hit429 = false;
+    for (let i = 0; i < 10; i++) {
+      const attempt = await request(app).post('/api/auth/login').send({
+        email: 'owner@sunrisechai.com',
+        password: 'wrong-password',
+      });
+      if (attempt.status === 429) {
+        hit429 = true;
+        break;
+      }
+    }
+    expect(hit429).toBe(true);
+  });
 });

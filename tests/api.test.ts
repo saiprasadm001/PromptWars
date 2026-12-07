@@ -146,4 +146,48 @@ describe('MarketMate AI API Integration', () => {
     expect(optRes.body.improvements.length).toBeGreaterThan(0);
     expect(optRes.body.suggestedNextOffer.couponCode).toBeTruthy();
   });
+
+  it('creates campaigns, patches spend/optimization, handles 404, and resets Demo Mode', async () => {
+    const ws = await request(app).get('/api/workspace');
+    const baseCamp = ws.body.campaigns[0];
+
+    const createRes = await request(app).post('/api/workspace/campaigns').send({
+      version: 2,
+      parentCampaignId: baseCamp.id,
+      title: 'Afternoon Filter Pause v2',
+      status: 'active',
+      goal: baseCamp.goal,
+      targetSegment: baseCamp.targetSegment,
+      offer: {
+        ...baseCamp.offer,
+        couponCode: 'CRUMBV2',
+        minOrderValue: 400,
+      },
+      promoContent: baseCamp.promoContent,
+      adSpend: 200,
+      reportedReach: null,
+      aiSource: 'fallback',
+    });
+
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.offer.couponCode).toBe('CRUMBV2');
+    expect(createRes.body.version).toBe(2);
+
+    const patchRes = await request(app)
+      .patch(`/api/workspace/campaigns/${createRes.body.id}`)
+      .send({ adSpend: 500, status: 'completed' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.adSpend).toBe(500);
+    expect(patchRes.body.status).toBe('completed');
+
+    const missingPatch = await request(app)
+      .patch('/api/workspace/campaigns/non-existent-id')
+      .send({ adSpend: 100 });
+    expect(missingPatch.status).toBe(404);
+
+    const resetRes = await request(app).post('/api/workspace/reset');
+    expect(resetRes.status).toBe(200);
+    expect(resetRes.body.campaigns.length).toBe(1);
+    expect(resetRes.body.campaigns[0].offer.couponCode).toBe('CRUMB15');
+  });
 });

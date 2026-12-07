@@ -172,6 +172,7 @@ export function PosterStudio({
   const [paletteId, setPaletteId] = useState<string>(PALETTES[0].id);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | null>(null);
   const [canNativeShare, setCanNativeShare] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string>('');
 
   const palette = PALETTES.find((p) => p.id === paletteId) ?? PALETTES[0];
 
@@ -460,6 +461,7 @@ export function PosterStudio({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         setPhotoDataUrl(reader.result);
+        setExportStatus('Product photo added to poster preview.');
       }
     };
     reader.readAsDataURL(file);
@@ -473,6 +475,7 @@ export function PosterStudio({
     link.download = `${offer.couponCode.toLowerCase()}-${format === 'square' ? 'instagram-post' : 'whatsapp-status'}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
+    setExportStatus(`Downloaded ${format === 'square' ? 'Instagram Post' : 'WhatsApp Status'} PNG poster.`);
   };
 
   const handleNativeShare = async () => {
@@ -524,6 +527,7 @@ export function PosterStudio({
 </body>
 </html>`);
     win.document.close();
+    setExportStatus('Opened counter flyer print view.');
   };
 
   return (
@@ -605,15 +609,15 @@ export function PosterStudio({
                   title={p.name}
                   aria-label={p.name}
                   aria-pressed={active}
-                  className="w-7 h-7 rounded-full border-2 cursor-pointer transition-transform flex items-center justify-center"
+                  className="w-11 h-11 rounded-full border-2 cursor-pointer transition-transform flex items-center justify-center"
                   style={{
                     backgroundColor: p.bg,
                     borderColor: active ? 'var(--mm-accent)' : 'var(--mm-border)',
-                    transform: active ? 'scale(1.12)' : 'scale(1)',
+                    transform: active ? 'scale(1.08)' : 'scale(1)',
                   }}
                 >
                   <span
-                    className="w-3 h-3 rounded-full"
+                    className="w-4 h-4 rounded-full"
                     style={{ backgroundColor: p.accent }}
                     aria-hidden="true"
                   />
@@ -644,7 +648,10 @@ export function PosterStudio({
           {photoDataUrl && (
             <button
               type="button"
-              onClick={() => setPhotoDataUrl(null)}
+              onClick={() => {
+                setPhotoDataUrl(null);
+                setExportStatus('Removed product photo and restored editorial layout.');
+              }}
               className="btn-secondary px-2.5 py-1.5 text-xs inline-flex items-center gap-1 cursor-pointer"
               style={{ color: 'var(--mm-danger-ink)' }}
             >
@@ -653,6 +660,10 @@ export function PosterStudio({
             </button>
           )}
         </div>
+      </div>
+
+      <div aria-live="polite" className="sr-only">
+        {exportStatus}
       </div>
 
       {/* Primary Visual Export Actions */}

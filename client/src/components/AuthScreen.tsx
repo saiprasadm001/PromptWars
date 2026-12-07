@@ -129,6 +129,8 @@ export function AuthScreen({ onAuthenticated, onTryDemo }: AuthScreenProps) {
                   minLength={2}
                   maxLength={100}
                   autoComplete="organization"
+                  aria-invalid={Boolean(error)}
+                  aria-describedby={error ? 'auth-form-error' : undefined}
                   className="input-ledger"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
@@ -146,6 +148,8 @@ export function AuthScreen({ onAuthenticated, onTryDemo }: AuthScreenProps) {
                 type="email"
                 required
                 autoComplete="email"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? 'auth-form-error' : undefined}
                 className="input-ledger"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -164,13 +168,22 @@ export function AuthScreen({ onAuthenticated, onTryDemo }: AuthScreenProps) {
                 minLength={tab === 'register' ? 8 : 1}
                 maxLength={128}
                 autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                aria-invalid={Boolean(error)}
+                aria-describedby={
+                  [
+                    tab === 'register' ? 'auth-password-hint' : null,
+                    error ? 'auth-form-error' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' ') || undefined
+                }
                 className="input-ledger"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={tab === 'register' ? 'Minimum 8 characters' : 'Enter your password'}
               />
               {tab === 'register' && (
-                <p className="text-[11px] mt-1" style={{ color: 'var(--mm-ink-secondary)' }}>
+                <p id="auth-password-hint" className="text-[11px] mt-1" style={{ color: 'var(--mm-ink-secondary)' }}>
                   Use at least 8 characters to keep your shop ledger private.
                 </p>
               )}
@@ -178,6 +191,7 @@ export function AuthScreen({ onAuthenticated, onTryDemo }: AuthScreenProps) {
 
             {error && (
               <div
+                id="auth-form-error"
                 role="alert"
                 className="p-3 rounded-lg text-xs font-medium"
                 style={{ backgroundColor: 'var(--mm-danger-bg)', color: 'var(--mm-danger-ink)' }}

@@ -282,6 +282,8 @@ export function LedgerStage({
                   min={1}
                   step="any"
                   required
+                  aria-invalid={Boolean(logError)}
+                  aria-describedby={logError ? 'redemption-form-error' : undefined}
                   className="input-ledger font-mono-tabular text-base"
                   value={orderValue}
                   onChange={(e) => setOrderValue(e.target.value)}
@@ -344,6 +346,7 @@ export function LedgerStage({
               <div aria-live="polite">
                 {logError && (
                   <div
+                    id="redemption-form-error"
                     role="alert"
                     className="p-2.5 rounded-lg text-xs font-medium"
                     style={{ backgroundColor: 'var(--mm-danger-bg)', color: 'var(--mm-danger-ink)' }}

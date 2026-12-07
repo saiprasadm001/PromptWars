@@ -298,6 +298,9 @@ export function LaunchStage({
           </div>
         </div>
 
+        <div aria-live="polite" className="sr-only">
+          {generating ? 'Generating poster copy and ready messages.' : content ? 'Poster and messages updated.' : ''}
+        </div>
         {error && (
           <div
             role="alert"

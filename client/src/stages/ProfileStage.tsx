@@ -189,6 +189,8 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
               id="biz-name"
               type="text"
               required
+              aria-invalid={Boolean(errorMessage) && !name.trim()}
+              aria-describedby={errorMessage ? 'profile-form-error' : undefined}
               className="input-ledger"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -467,6 +469,7 @@ export function ProfileStage({ business, onSave, onProceedToStrategy }: ProfileS
       <div aria-live="polite" className="min-h-6">
         {errorMessage && (
           <div
+            id="profile-form-error"
             role="alert"
             className="p-3 rounded-lg text-sm font-medium"
             style={{ backgroundColor: 'var(--mm-danger-bg)', color: 'var(--mm-danger-ink)' }}

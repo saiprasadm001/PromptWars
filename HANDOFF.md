@@ -15,12 +15,14 @@
   - Updated `client/src/components/AppShell.tsx` (`MY SHOP` badge + email + **Log Out** for business accounts; `DEMO DATA` + **Sign In / Save My Shop** in Demo Mode).
   - Updated `client/src/services/apiClient.ts` (`credentials: 'include'`), `client/src/services/authClient.ts`, and `client/src/App.tsx` (`/api/auth/me` session restore on load, clean state reset on logout/switch).
 - **Automated Tests & Build Verification:**
-  - Added `tests/auth.test.ts` verifying `HttpOnly` cookie registration, hash non-exposure, duplicate 409, generic 401 login rejection, strict tenant isolation (Business A vs Business B vs Demo Mode), and logout clearing `/api/auth/me`.
-  - `npm run typecheck && npm run test && npm run build` passed (`4` test files, `20/20` tests passing).
+  - Added `tests/auth.test.ts` and `tests/geminiClient.test.ts`, and expanded `tests/api.test.ts` (verifying mocked live Gemini JSON normalization, 429 retry-then-success, malformed-JSON fallback, campaign creation/patch/404, auth 403 reset guard, and 429 login rate limiting).
+  - `npm run typecheck && npm run test && npm run build` passed (`5` test files, `25/25` tests passing).
+- **Accessibility Polish:**
+  - Enlarged `PosterStudio.tsx` color swatches to `44×44px` touch targets (`w-11 h-11`), wired `aria-invalid` + `aria-describedby` on validation inputs (`AuthScreen.tsx`, `ProfileStage.tsx`, `LedgerStage.tsx`), and added `aria-live="polite"` status announcements across `PosterStudio.tsx`, `StrategyStage.tsx`, and `LaunchStage.tsx`.
 
 ## Pending Tasks / Owner Actions
 - None blocking local completion; set `SESSION_SECRET` in `.env` if you want login cookies to survive `npm run dev` process restarts in development.
 - Optional Google Cloud Run / `firestore.rules` deployment remains available via commands in `README.md`.
 
 ## Known Bugs / Notes
-- `npm run test` passed 20/20 assertions across `profitEngine.test.ts`, `schemas.test.ts`, `api.test.ts`, and `auth.test.ts`.
+- `npm run test` passed 25/25 assertions across `profitEngine.test.ts`, `schemas.test.ts`, `api.test.ts`, `auth.test.ts`, and `geminiClient.test.ts`.

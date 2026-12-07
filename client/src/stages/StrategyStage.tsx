@@ -139,6 +139,9 @@ export function StrategyStage({
             <span>{loading ? 'Finding Ideas…' : strategy ? 'Refresh Ideas' : 'Suggest Buyers & Deals'}</span>
           </button>
         </div>
+        <div aria-live="polite" className="sr-only">
+          {loading ? 'Generating buyer segments and safe discount suggestions.' : strategy ? 'Offer suggestions ready.' : ''}
+        </div>
         {error && (
           <div
             role="alert"
